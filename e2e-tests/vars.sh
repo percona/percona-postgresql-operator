@@ -99,7 +99,6 @@ else
 	export IMAGE_BACKREST=${IMAGE_BACKREST:-"percona/percona-pgbackrest:latest"}
 	export IMAGE_UPGRADE=${IMAGE_UPGRADE:-"percona/percona-distribution-postgresql-upgrade:19-18-17-16-15"}
 fi
-export BUCKET=${BUCKET:-"pg-operator-testing"}
 export PMM_SERVER_VERSION=${PMM_SERVER_VERSION:-"9.9.9"}
 export IMAGE_PMM_CLIENT=${IMAGE_PMM_CLIENT:-"perconalab/pmm-client:3-dev-latest"}
 export IMAGE_PMM_SERVER=${IMAGE_PMM_SERVER:-"perconalab/pmm-server:3-dev-latest"}
