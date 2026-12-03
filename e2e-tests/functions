@@ -380,9 +380,8 @@ function retry() {
 	done
 }
 
-# In-cluster S3 is SeaweedFS. Credentials stay in minio-secret: pgBackRest
-# cloud.conf and extension storage reference those AWS_* keys, which is not
-# how the MongoDB operator names its storage.
+# In-cluster S3 is SeaweedFS. Credentials live in s3-secret (AWS_* keys),
+# which pgBackRest cloud.conf and extension storage both reference.
 s3_storage_host() {
 	echo "s3-storage-all-in-one"
 }
@@ -429,8 +428,8 @@ deploy_s3_storage() {
 	local aws_extra_args=""
 	local -a additional_helm_args
 
-	access_key="$(kubectl -n "${NAMESPACE}" get secret minio-secret -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 -d)"
-	secret_key="$(kubectl -n "${NAMESPACE}" get secret minio-secret -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 -d)"
+	access_key="$(kubectl -n "${NAMESPACE}" get secret s3-secret -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 -d)"
+	secret_key="$(kubectl -n "${NAMESPACE}" get secret s3-secret -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 -d)"
 
 	if arch_scheduling_enabled; then
 		additional_helm_args+=(
@@ -516,14 +515,14 @@ aws_cli() {
 copy_custom_extensions_from_aws() {
 	set +o xtrace
 
-	local minio_key minio_secret
-	minio_key="$(kubectl -n "${NAMESPACE}" get secret minio-secret -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 -d)"
-	minio_secret="$(kubectl -n "${NAMESPACE}" get secret minio-secret -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 -d)"
+	local s3_access_key s3_secret_key
+	s3_access_key="$(kubectl -n "${NAMESPACE}" get secret s3-secret -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 -d)"
+	s3_secret_key="$(kubectl -n "${NAMESPACE}" get secret s3-secret -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 -d)"
 
 	retry 2 20 aws_cli "$(get_aws_access_key_id aws-s3-secret)" "$(get_aws_access_key aws-s3-secret)" us-east-1 \
 		bash -c "
 			aws s3 cp s3://pg-extensions/ /tmp/pg-ext/ --recursive &&
-			AWS_ACCESS_KEY_ID='${minio_key}' AWS_SECRET_ACCESS_KEY='${minio_secret}' AWS_DEFAULT_REGION=us-east-1 \
+			AWS_ACCESS_KEY_ID='${s3_access_key}' AWS_SECRET_ACCESS_KEY='${s3_secret_key}' AWS_DEFAULT_REGION=us-east-1 \
 				aws --endpoint-url http://s3-storage-all-in-one:8333 s3 cp /tmp/pg-ext/ s3://operator-testing/ --recursive
 		"
 
@@ -594,7 +593,7 @@ function deploy_s3_secrets() {
 	case $test_name in
 		"custom-extensions" | "builtin-extensions" | "operator-upgrade-extensions" | major-upgrade*)
 			kubectl -n "$NAMESPACE" apply -f "$TESTS_CONFIG_DIR/cloud-secret.yml"
-			kubectl -n "$NAMESPACE" apply -f "$TESTS_CONFIG_DIR/minio-secret.yml"
+			kubectl -n "$NAMESPACE" apply -f "$TESTS_CONFIG_DIR/s3-secret.yml"
 			;;
 	esac
 
@@ -1942,22 +1941,13 @@ function get_container_image() {
 		operatorVersion=main
 	fi
 
-	# Community images are built from upstream PGDG packages and published under
-	# their own tags. pgBouncer is version agnostic there, so a single image
-	# serves every PostgreSQL version. PostgreSQL 19 is the exception: it is in
-	# beta and its images carry the version in the tag, because they are built
-	# separately (PGDG testing packages, pgBackRest 2.59, PG 19 upgrade binaries).
 	if [[ ${PG_DISTRIBUTION} == "community" ]]; then
 		case $component in
-			pgbouncer)
-				echo "${IMAGE_BASE}:${operatorVersion}-pgbouncer-community"
+			pgbouncer | pgbackrest)
+				echo "${IMAGE_BASE}:${operatorVersion}-${component}-community"
 				;;
-			pgbackrest | upgrade)
-				if [[ ${pgVersion} -ge 19 ]]; then
-					echo "${IMAGE_BASE}:${operatorVersion}-${component}${pgVersion}"
-				else
-					echo "${IMAGE_BASE}:${operatorVersion}-${component}-community"
-				fi
+			upgrade)
+				echo "${IMAGE_BASE}:${operatorVersion}-upgrade-community"
 				;;
 			*)
 				echo "${IMAGE_BASE}:${operatorVersion}-postgres${pgVersion}-community"
@@ -2116,13 +2106,13 @@ function ensure_ebs_gp3_storage_class() {
 }
 
 function setup_longhorn_backup_storage() {
-	kubectl -n "${NAMESPACE}" apply -f "${TESTS_CONFIG_DIR}/minio-secret.yml"
+	kubectl -n "${NAMESPACE}" apply -f "${TESTS_CONFIG_DIR}/s3-secret.yml"
 	deploy_s3_storage
 
 	yq '
-			.metadata.name = "minio-secret-longhorn" |
+			.metadata.name = "s3-secret-longhorn" |
 			.stringData.AWS_ENDPOINTS = "http://s3-storage-all-in-one.'"${NAMESPACE}"'.svc.cluster.local:8333"
-		' "${TESTS_CONFIG_DIR}/minio-secret.yml" \
+		' "${TESTS_CONFIG_DIR}/s3-secret.yml" \
 		| kubectl apply -n longhorn-system -f -
 
 	kubectl -n longhorn-system patch backuptargets.longhorn.io default \
@@ -2130,7 +2120,7 @@ function setup_longhorn_backup_storage() {
 		-p '{
 			"spec": {
 				"backupTargetURL": "s3://operator-testing@us-east-1/",
-				"credentialSecret": "minio-secret-longhorn"
+				"credentialSecret": "s3-secret-longhorn"
 			}
 		}'
 }

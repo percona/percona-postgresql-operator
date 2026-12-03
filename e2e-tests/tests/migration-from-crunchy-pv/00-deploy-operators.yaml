@@ -22,17 +22,17 @@ commands:
         --wait
 
       # SeaweedFS with TLS. pgBackRest requires HTTPS; repo1-s3-verify-tls=n skips validation.
-      kubectl -n "${NAMESPACE}" apply -f "${TESTS_CONFIG_DIR}/minio-secret.yml"
+      kubectl -n "${NAMESPACE}" apply -f "${TESTS_CONFIG_DIR}/s3-secret.yml"
 
-      access_key="$(kubectl -n "${NAMESPACE}" get secret minio-secret \
+      access_key="$(kubectl -n "${NAMESPACE}" get secret s3-secret \
         -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 -d)"
-      secret_key="$(kubectl -n "${NAMESPACE}" get secret minio-secret \
+      secret_key="$(kubectl -n "${NAMESPACE}" get secret s3-secret \
         -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 -d)"
 
       create_s3_tls_secret
       deploy_s3_storage s3-tls
 
-      cat > "${TEMP_DIR}/pgbackrest-minio.ini" << EOF
+      cat > "${TEMP_DIR}/pgbackrest-s3.ini" << EOF
       [global]
       repo1-s3-key=${access_key}
       repo1-s3-key-secret=${secret_key}
@@ -41,7 +41,7 @@ commands:
       # One secret serves both phases: Crunchy source (for WAL archiving) and
       # Percona target (for its own ongoing backups), on different S3 paths.
       kubectl -n "${NAMESPACE}" create secret generic "migration-pv-pgbackrest-secrets" \
-        --from-file=cloud.conf="${TEMP_DIR}/pgbackrest-minio.ini"
+        --from-file=cloud.conf="${TEMP_DIR}/pgbackrest-s3.ini"
 
       deploy_operator
       deploy_client

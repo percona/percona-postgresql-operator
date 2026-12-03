@@ -190,7 +190,7 @@ spec:
 
   image: docker.io/percona/percona-distribution-postgresql:19
   imagePullPolicy: Always
-  postgresVersion: 18
+  postgresVersion: 19
 #  port: 5432
 
 #  expose:
