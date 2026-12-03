@@ -58,6 +58,7 @@ IMAGE_BACKREST18=percona/percona-pgbackrest:latest
 IMAGE_POSTGRESQL19=percona/percona-distribution-postgresql:19
 IMAGE_POSTGRESQL19_UBI8=percona/percona-distribution-postgresql:19-ubi8
 IMAGE_POSTGRESQL19_UBI10=percona/percona-distribution-postgresql:19-ubi10
+IMAGE_POSTGRESQL19_UBI9_COMMUNITY=perconalab/percona-postgresql-operator:main-postgres19-community
 IMAGE_PGBOUNCER19=percona/percona-pgbouncer:latest
 IMAGE_POSTGIS19=percona/percona-distribution-postgresql-with-postgis:19
 IMAGE_POSTGIS19_UBI8=percona/percona-distribution-postgresql-with-postgis:19-ubi8
