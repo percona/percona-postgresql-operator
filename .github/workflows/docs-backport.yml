@@ -1,0 +1,91 @@
+name: Docs backport to production branch
+# Cherry-picks merged pull requests labelled "docs-publish" from main into the production
+# branch security/X.Y.Z, which starts "Docs build publish PR".
+# Target: the branch named in a label "docs-publish:security/X.Y.Z", otherwise the newest security/X.Y.Z.
+#
+# Runs on push to main, not on pull_request_target: GitHub blocks pull_request_target
+# by default in public repositories from 2026-12-02. Push workflows run from main
+# with the repository secrets, also for merged pull requests from forks.
+# Label added after the merge: run this workflow by hand with the PR number.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of a merged pull request to main to backport
+        required: true
+permissions:
+  contents: read
+concurrency:
+  # One backport at a time: two quick merges must not race pushing the same production branch
+  group: docs-backport
+  cancel-in-progress: false
+jobs:
+  backport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.ROBOT_TOKEN }}
+      - name: Cherry-pick labelled pull requests
+        env:
+          GH_TOKEN: ${{ secrets.ROBOT_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_INPUT: ${{ inputs.pr }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          git config user.name "GitHub Action"
+          git config user.email "github-action@users.noreply.github.com"
+          git fetch -q origin '+refs/heads/security/*:refs/remotes/origin/security/*'
+
+          # Pull requests to handle: the given one, or the ones merged by this push
+          if [ -n "$PR_INPUT" ]; then
+            PRS="$PR_INPUT"
+          else
+            PRS=""
+            for C in $(git rev-list --reverse "$BEFORE..$AFTER" 2>/dev/null || echo "$AFTER"); do
+              PRS="$PRS $(gh api "repos/$REPO/commits/$C/pulls" -q '.[] | select(.merged_at != null and .base.ref == "main") | .number' || true)"
+            done
+          fi
+
+          for PR in $PRS; do
+            INFO=$(gh pr view "$PR" -R "$REPO" --json mergeCommit,labels,state)
+            [ "$(echo "$INFO" | jq -r .state)" = "MERGED" ] || { echo "#$PR is not merged"; continue; }
+            LABELS=$(echo "$INFO" | jq -r '.labels[].name')
+            echo "$LABELS" | grep -q '^docs-publish' || { echo "#$PR has no docs-publish label"; continue; }
+            SHA=$(echo "$INFO" | jq -r .mergeCommit.oid)
+            TARGETS=$(echo "$LABELS" | sed -n 's#^docs-publish:\(security/[0-9]*\.[0-9]*\.[0-9]*\)$#\1#p')
+            if [ -z "$TARGETS" ]; then
+              # newest security/X.Y.Z; security/X.Y.Z-N are pull request branches of the security build
+              TARGETS=$(git branch -r --list 'origin/security/*' | sed 's#.*origin/##' | grep -E '^security/[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            fi
+            for T in $TARGETS; do
+              if git merge-base --is-ancestor "$SHA" "origin/$T"; then
+                echo "$T already contains $SHA"; continue
+              fi
+              if git log "origin/$T" --format=%B | grep -q "cherry picked from commit $SHA"; then
+                echo "$T already has a cherry-pick of $SHA"; continue
+              fi
+              git switch -q -C "$T" "origin/$T"
+              if git cherry-pick -x "$SHA"; then
+                git push -q origin "$T"
+                gh pr comment "$PR" -R "$REPO" --body "Cherry-picked into \`$T\`. A pull request to \`publish\` follows."
+              else
+                git cherry-pick --abort
+                gh pr comment "$PR" -R "$REPO" --body "Cherry-pick into \`$T\` failed because of conflicts. To do it by hand:
+          \`\`\`
+          git fetch origin $T
+          git switch -c $T origin/$T
+          git cherry-pick -x $SHA
+          # resolve the conflicts, then
+          git push origin $T
+          \`\`\`"
+                exit 1
+              fi
+            done
+          done
