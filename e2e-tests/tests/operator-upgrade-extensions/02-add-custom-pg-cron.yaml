@@ -13,11 +13,7 @@ commands:
         exit 0
       fi
 
-      if [[ "$PG_VER" -eq 19 ]]; then
-        cron_ver=$(custom_ext_version 1.6.7)
-      else
-        cron_ver=$(custom_ext_version 1.6.6)
-      fi
+      cron_ver=$(custom_ext_version 1.6.7)
 
       kubectl -n "${NAMESPACE}" patch perconapgcluster ${test_name} --type merge -p "{
         \"spec\": {
