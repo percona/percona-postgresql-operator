@@ -7,9 +7,13 @@ site_url: https://docs.percona.com/percona-operator-for-postgresql/
 copyright: 
   <a href="https://www.percona.com/about">Percona LLC</a> and/or its affiliates © 2026 — <a href="#" onclick="Osano.cm.showDrawer('osano-cm-dom-info-dialog-open')">Cookie Preferences</a>
 use_directory_urls: false
-repo_name: percona/k8spg-docs
-repo_url: https://github.com/percona/k8spg-docs
-edit_uri: edit/3.0/docs/
+repo_name: percona/percona-postgresql-operator
+repo_url: https://github.com/percona/percona-postgresql-operator
+edit_uri: edit/main/docs/content/
+docs_dir: content
+# Legacy generated CRD reference kept by the developers in docs/content/references/; not part of this site
+exclude_docs: |
+  references/crd.md
 
 theme:
   name: material
@@ -110,9 +114,9 @@ markdown_extensions:
   pymdownx.snippets:
       base_path:
         - snippets
-        - docs/assets/code
-        - docs/assets/fragments
-        - docs/ReleaseNotes
+        - content/assets/code
+        - content/assets/fragments
+        - content/ReleaseNotes
 #      auto_append:
 #        - services-banner.md
   pymdownx.highlight:
@@ -132,14 +136,15 @@ plugins:
     enabled: !ENV [ENABLED_GIT_REVISION_DATE, True]
   git-committers:
     enabled: !ENV [CI, false]
-    repository: percona/k8spg-docs
-    branch: "3.0"
+    repository: percona/percona-postgresql-operator
+    branch: main
+    docs_path: docs/content/
   section-index: {}
   # Point canonical URLs and the sitemap of every version at /latest/
   # so search engines index the latest docs.
   mike:
     canonical_version: latest
-  # Image lightbox. Mermaid diagrams are wired up in docs/js/diagram-zoom.js.
+  # Image lightbox. Mermaid diagrams are wired up in content/js/diagram-zoom.js.
   glightbox:
     zoomable: true
     draggable: true
@@ -180,7 +185,7 @@ plugins:
     enumerate_headings_depth: 1
     enumerate_figures: true
     add_cover_page: true
-    cover_page_template: "docs/assets/templates/pdf_cover_page.tpl"
+    cover_page_template: "content/assets/templates/pdf_cover_page.tpl"
     path_to_pdf: ""
     include_css: true
     enabled: true
