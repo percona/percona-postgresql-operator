@@ -53,8 +53,16 @@ by adding marketing-requested elements
 {% endif %}
 <meta property="og:type" content="website" />
 <meta property="og:title" content="{{ title }}" />
-<meta property="og:image"
-  content="https://docs.percona.com/percona-operator-for-postgresql/3.0/assets/images/kubernetes-operators.png">
+{# mike appends the deployed version to site_url, for example .../3.1.1/. #}
+{% set docs_root = "https://docs.percona.com/percona-operator-for-postgresql" %}
+{% set site = (config.site_url or docs_root) | trim %}
+{% set site = site.rstrip("/") %}
+{% if site == docs_root %}
+{% set docs_version = "latest" %}
+{% else %}
+{% set docs_version = site.split("/")[-1] %}
+{% endif %}
+<meta property="og:image" content="{{ docs_root }}/{{ docs_version }}/assets/images/kubernetes-operators.png">
 <meta property="og:url" content="https://docs.percona.com/percona-operator-for-postgresql/">
 {% endblock %}
 
