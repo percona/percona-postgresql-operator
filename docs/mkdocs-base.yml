@@ -133,8 +133,12 @@ plugins:
   git-committers:
     enabled: !ENV [CI, false]
     repository: percona/k8spg-docs
-    branch: "2.0"
+    branch: "3.0"
   section-index: {}
+  # Point canonical URLs and the sitemap of every version at /latest/
+  # so search engines index the latest docs.
+  mike:
+    canonical_version: latest
   # Image lightbox. Mermaid diagrams are wired up in docs/js/diagram-zoom.js.
   glightbox:
     zoomable: true
