@@ -26153,7 +26153,7 @@ To report a problem with the documentation, use the feedback widget at the botto
 
 ## How to contribute
 
-Thank you for your interest in improving this documentation. See the [Contributing guide](https://github.com/percona/k8spg-docs/blob/2.0/CONTRIBUTING.md) in the documentation repository for instructions.
+Thank you for your interest in improving this documentation. See the [Contributing guide](https://github.com/percona/percona-postgresql-operator/blob/main/CONTRIBUTING-documentation.md) in the Operator repository for instructions.
 
 # Copyright and licensing information
 
