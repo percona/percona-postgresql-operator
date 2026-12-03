@@ -112,9 +112,9 @@ Replace `init-deploy` with the name of the test you want to run.
 
 ### 3. Contributing to documentation
 
-The workflow for documentation is similar, but we store source code for the Percona Operator for PostgreSQL documentation in a [separate repository](https://github.com/percona/k8spg-docs).
+The documentation sources are in the [`docs/`](docs/) directory of this repository. If your change affects how users install, configure or operate the Operator, update the docs in the same pull request.
 
-See the [Documentation Contribution Guide](https://github.com/percona/k8spg-docs/blob/main/CONTRIBUTING.md) for more information.
+See the [Documentation Contribution Guide](CONTRIBUTING-documentation.md) for how to edit, build and preview the docs.
 
 ### 4. Container images
 
