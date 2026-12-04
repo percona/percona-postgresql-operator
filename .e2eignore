@@ -4,6 +4,7 @@ examples/**
 licenses/**
 code-of-conduct.md
 CONTRIBUTING.md
+CONTRIBUTING-documentation.md
 LICENSE.md
 README.md
 .gitignore
