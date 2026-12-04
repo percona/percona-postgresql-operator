@@ -117,5 +117,6 @@ Enforced by `.golangci.yaml`; the list here is what is easy to get wrong.
 ## Documentation
 
 - User docs: https://docs.percona.com/percona-operator-for-postgresql/.
-  Sources live in [k8spg-docs](https://github.com/percona/k8spg-docs).
-- CRD reference: `docs/content/references/crd.md`.
+  Sources live in [`docs/content/`](docs/content/), MkDocs config in `docs/`.
+  See [`CONTRIBUTING-documentation.md`](CONTRIBUTING-documentation.md).
+- CRD reference: `docs/content/references/crd.md` (excluded from the docs site build).
