@@ -1,5 +1,5 @@
 name: Docs backport to production branch
-# Cherry-picks merged pull requests labelled "docs-publish" from main into the production
+# Cherry-picks merged pull requests labeled "docs-publish" from main into the production
 # branch security/X.Y.Z, which starts "Docs build publish PR".
 # Target: the branch named in a label "docs-publish:security/X.Y.Z", otherwise the newest security/X.Y.Z.
 #
@@ -30,7 +30,7 @@ jobs:
           ref: main
           fetch-depth: 0
           token: ${{ secrets.ROBOT_TOKEN }}
-      - name: Cherry-pick labelled pull requests
+      - name: Cherry-pick labeled pull requests
         env:
           GH_TOKEN: ${{ secrets.ROBOT_TOKEN }}
           REPO: ${{ github.repository }}

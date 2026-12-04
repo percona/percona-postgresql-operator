@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", function(){
         // remove the first occurrence of the prompt:
             trueCommand = commandCodeElementString.substring(promptString.length, commandCodeElementString.length).trim();
         }
-        // remove other occurrencies in case of a multi-line string:
+        // remove other occurrences in case of a multi-line string:
         trueCommand = trueCommand.replaceAll("\n"+promptString, "\n").replace(/^[^\S\r\n]+/gm, "");
 
         // CHECK IF THERE IS A SECOND PROMPT:

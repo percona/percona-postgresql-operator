@@ -474,7 +474,7 @@ After you delete the Crunchy cluster and clear the PV's claim reference, the PV 
     kubectl apply -f deploy/cr.yaml -n "${NAMESPACE}"
     ```
 
-    The Percona Operator creates a PersistentVolumeClaim (PVC) using the StorageClass name and the selector you specified in the manifest. This PVC binds to the labelled PersistentVolume (PV) that contains the migrated PostgreSQL data. PostgreSQL then starts directly on the existing `PGDATA` directory, so no backup restore, WAL download, or object storage is needed. 
+    The Percona Operator creates a PersistentVolumeClaim (PVC) using the StorageClass name and the selector you specified in the manifest. This PVC binds to the labeled PersistentVolume (PV) that contains the migrated PostgreSQL data. PostgreSQL then starts directly on the existing `PGDATA` directory, so no backup restore, WAL download, or object storage is needed. 
 
     By default, `pgBackRest` uses a local, PVC-backed repository (`repo1.volume`) for backups and restores, so you do not need to configure S3 credentials or external storage for this migration path (unless you choose to use S3 for backups).
 
@@ -524,7 +524,7 @@ The Percona cluster runs on the data directory of the Crunchy cluster. The index
 
 ## Scale out the cluster
 
-You started the cluster with a single replica, so the Operator created a PersistentVolumeClaim (PVC) that bound to your labelled PersistentVolume (PV) containing the migrated data. Once you have confirmed that the primary instance is healthy, scale out your cluster for high availability. 
+You started the cluster with a single replica, so the Operator created a PersistentVolumeClaim (PVC) that bound to your labeled PersistentVolume (PV) containing the migrated data. Once you have confirmed that the primary instance is healthy, scale out your cluster for high availability. 
 
 While the selector and the migration StorageClass name are present in the cluster configuration, the Operator can't create volumes for new replicas: no other PV carries the label, and no StorageClass object with this name exists. Therefore, you need to remove both. Without `storageClassName`, the Operator creates new PVCs for each replica using your default StorageClass. The existing PVC of the primary keeps its binding.
 

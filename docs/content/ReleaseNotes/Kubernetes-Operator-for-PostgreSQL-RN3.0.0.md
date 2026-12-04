@@ -30,9 +30,9 @@ This change delivers these benefits:
 
 For how to migrate to Percona Operator from Crunchy PGO, see our [documentaton](../migrate-from-crunchy.md).
 
-### Improved namespace scoping for Operator OLM installations from Community catalogues
+### Improved namespace scoping for Operator OLM installations from Community catalogs
 
-When you install the Operator from a Community catalogue through OpenShift Lifecycle Manager (OLM), it now honors the namespace scope as defined by its `OperatorGroup` settings:
+When you install the Operator from a Community catalog through OpenShift Lifecycle Manager (OLM), it now honors the namespace scope as defined by its `OperatorGroup` settings:
 
 * **All namespaces** — The Operator watches all namespaces, as intended for this mode. In earlier releases, it watched only its own installation namespace, which left PostgreSQL custom resources in other namespaces unmanaged.
 * **Single namespace** — The Operator watches only the namespaces listed for the `OperatorGroup` (`olm.targetNamespaces`), so a scoped install stays scoped.
@@ -55,7 +55,7 @@ spec:
 If you run more than one Operator in the same cluster, switch each one to single-namespace mode so their reconciliation work does not overlap in ways you did not intend.
 
 <!--
-### All-namespace support added to the `stable` channel for Certified Operator catalogues on OpenShift
+### All-namespace support added to the `stable` channel for Certified Operator catalogs on OpenShift
 
 With this release the `stable` channel now supports both single-namespace and all-namespace installation modes. For this reason, the `stable-cw` channel is now deprecated and will be removed. We encourage users to switch to using the `stable` channel.
 

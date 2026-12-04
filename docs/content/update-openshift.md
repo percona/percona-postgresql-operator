@@ -64,16 +64,16 @@ These overrides are applied on top of the CSV and persist across upgrades. All o
 
 ### Before you start
 
-Before you upgrade the Operator deployment, prepare your environment depending on what catalogue you used to install it from:
+Before you upgrade the Operator deployment, prepare your environment depending on what catalog you used to install it from:
 
-* For **Community catalogues**, verify whether the Operator runs in single-namespace or all-namespaces mode and which namespace it targets. That helps you avoid reconciliation conflicts.
+* For **Community catalogs**, verify whether the Operator runs in single-namespace or all-namespaces mode and which namespace it targets. That helps you avoid reconciliation conflicts.
 * For **Certified container images** (Red Hat / OperatorHub), the `stable` installation channel supports both single- and all-namespace modes starting with version 3.0.0. The `stable-cw` channel is therefore deprecated. As the pre-upgrade steps, you must do the following:
   
     * Update the Subscription to the `stable` channel (recommended)
     * Confirm how the Operator watches namespaces 
     * Align `initContainer.image` on each PostgreSQL cluster Custom Resource. Without updating `initContainer.image`, clusters may enter an error state after the Operator upgrade.
 
-=== "Community catalogues"
+=== "Community catalogs"
 
     1. Verify the installation mode and target namespace
 
@@ -107,7 +107,7 @@ Before you upgrade the Operator deployment, prepare your environment depending o
         
         To avoid conflicts during reconciliation, repeat step 1 for **every** Operator you deployed. If more than one Operator is installed in all-namespaces mode, adjust the `spec.targetNamespaces` value for each OperatorGroup to the namespace this Operator must manage.
 
-=== "Certified container catalogues"
+=== "Certified container catalogs"
 
     1. Update the `initContainer` image on each cluster
 
