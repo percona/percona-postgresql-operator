@@ -111,7 +111,6 @@ The `docs` directory contains:
 - `_resource/`: Material theme templates with our customizations
 - `_resourcepdf/`: Material theme templates with our customizations for the PDF build
 - `requirements.txt`: Python packages needed to build the docs
-- `scripts/`: scripts used by the publishing workflows
 - `site/`: the build output, not committed
 
 The file `content/references/crd.md` is a legacy CRD reference maintained with the Operator code. It's excluded from the documentation build.

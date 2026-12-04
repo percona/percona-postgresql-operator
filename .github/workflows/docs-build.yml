@@ -47,8 +47,8 @@ jobs:
           git config user.email "github-action@users.noreply.github.com"
           # Always use the build script from main, so fixes to it apply to every production branch
           git fetch -q origin main
-          git show origin/main:docs/scripts/build-publish-pr.sh > "$RUNNER_TEMP/build-publish-pr.sh"
-          bash "$RUNNER_TEMP/build-publish-pr.sh"
+          git show origin/main:.github/scripts/docs-build-publish-pr.sh > "$RUNNER_TEMP/docs-build-publish-pr.sh"
+          bash "$RUNNER_TEMP/docs-build-publish-pr.sh"
       - name: Open or update the PR to publish
         if: env.MODE != 'none'
         env:
