@@ -6,7 +6,7 @@ metadata:
 spec:
   crVersion: 3.2.0
 
-  image: docker.io/perconalab/percona-postgresql-operator:main-ppg18-postgres
+  image: docker.io/percona/percona-distribution-postgresql:19
   imagePullPolicy: Always
   postgresVersion: 17
 
@@ -39,7 +39,7 @@ spec:
   proxy:
     pgBouncer:
       replicas: 3
-      image: docker.io/perconalab/percona-postgresql-operator:main-pgbouncer18
+      image: docker.io/percona/percona-pgbouncer:latest
       containers:
         pgbouncerConfig:
           resources:
@@ -58,7 +58,7 @@ spec:
 
   backups:
     pgbackrest:
-      image: docker.io/perconalab/percona-postgresql-operator:main-pgbackrest18
+      image: docker.io/percona/percona-pgbackrest:latest
 #      
       containers:
         pgbackrest:
