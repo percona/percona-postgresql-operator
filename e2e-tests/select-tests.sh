@@ -1,0 +1,137 @@
+#!/bin/bash
+# Lists e2e tests from e2e-tests/tests.yaml. Requires yq v4.
+
+set -o errexit
+set -o pipefail
+
+E2E_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TESTS_YAML="${E2E_ROOT}/tests.yaml"
+
+usage() {
+	cat <<EOF
+Usage:
+  $(basename "$0") list [options]   list tests of a suite
+  $(basename "$0") check            check that tests.yaml lists every test directory and its skips are valid
+
+Options of list:
+  -s, --suite SUITE       suite from tests.yaml (default: pr)
+  -p, --platform NAME     apply platformSkips for the platform (gke, eks, aks, openshift, ...)
+  -a, --arch ARCH         apply archSkips for the architecture (arm64)
+  -u, --ubi UBI           apply ubiSkips for the UBI version of the images (ubi8, ubi9, ubi10)
+  -v, --pg-version MAJOR  apply pgVersionSkips for the PostgreSQL major version
+  -g, --group GROUP       only tests of the group; repeatable
+  -o, --format FORMAT     lines (default) or csv
+
+Examples:
+  $(basename "$0") list --suite pr
+  $(basename "$0") list --suite release --platform openshift --pg-version 16 --ubi ubi10
+  $(basename "$0") list --suite pr --group backup --group pitr --format csv
+EOF
+}
+
+cmd_list() {
+	local suite=pr platform="" arch="" ubi="" pg_version="" groups="" format=lines
+	while [[ $# -gt 0 ]]; do
+		case "$1" in
+			-s | --suite) suite="$2"; shift 2 ;;
+			-p | --platform) platform="$2"; shift 2 ;;
+			-a | --arch) arch="$2"; shift 2 ;;
+			-u | --ubi) ubi="$(echo "$2" | tr '[:upper:]' '[:lower:]')"; [[ $ubi == ubi* ]] || ubi="ubi${ubi}"; shift 2 ;;
+			-v | --pg-version) pg_version="$2"; shift 2 ;;
+			-g | --group) groups="${groups:+${groups},}$2"; shift 2 ;;
+			-o | --format) format="$2"; shift 2 ;;
+			-h | --help) usage; exit 0 ;;
+			*) echo "unknown option: $1" >&2; usage >&2; exit 1 ;;
+		esac
+	done
+
+	if [[ -z $(SUITE="$suite" yq '[.tests[].suites[]] | unique | .[] | select(. == strenv(SUITE))' "$TESTS_YAML") ]]; then
+		echo "unknown suite: ${suite}" >&2
+		exit 1
+	fi
+	if [[ -n $platform && $(PLATFORM="$platform" yq '.platformSkips | has(strenv(PLATFORM))' "$TESTS_YAML") != true ]]; then
+		echo "warning: unknown platform '${platform}', no platform skips applied" >&2
+	fi
+	if [[ -n $ubi && $(UBI="$ubi" yq '.ubiSkips | has(strenv(UBI))' "$TESTS_YAML") != true ]]; then
+		echo "warning: unknown UBI version '${ubi}', no UBI skips applied" >&2
+	fi
+
+	local tests
+	tests=$(
+		SUITE="$suite" PLATFORM="$platform" ARCH="$arch" UBI="$ubi" PG_VERSION="$pg_version" GROUPS_FILTER="$groups" yq '
+			(
+				(.platformSkips[strenv(PLATFORM)] // [])
+				+ (.archSkips[strenv(ARCH)] // [])
+				+ (.ubiSkips[strenv(UBI)] // [])
+				+ [(.pgVersionSkips // [])[] | select(.versions | any_c(tostring == strenv(PG_VERSION))) | .tests[]]
+				| map(.name)
+			) as $skip
+			| (strenv(GROUPS_FILTER) | split(",")) as $groups
+			| .tests | to_entries | .[]
+			| select(.value.suites | any_c(. == strenv(SUITE)))
+			| select(.key as $name | $skip | any_c(. == $name) | not)
+			| select(strenv(GROUPS_FILTER) == "" or (.value.groups | any_c(. as $g | $groups | any_c(. == $g))))
+			| .key
+		' "$TESTS_YAML" | sort
+	)
+
+	case "$format" in
+		lines) [[ -n $tests ]] && echo "$tests" ;;
+		csv) echo "$tests" | paste -sd, - ;;
+		*) echo "unknown format: ${format}" >&2; exit 1 ;;
+	esac
+	return 0
+}
+
+cmd_check() {
+	local errors=0 name
+
+	local listed on_disk
+	listed=$(yq '.tests | keys | .[]' "$TESTS_YAML" | sort)
+	on_disk=$(find "${E2E_ROOT}/tests" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort)
+
+	for name in $(comm -13 <(echo "$listed") <(echo "$on_disk")); do
+		echo "${name}: directory e2e-tests/tests/${name} is not listed in tests.yaml" >&2
+		errors=$((errors + 1))
+	done
+	for name in $(comm -23 <(echo "$listed") <(echo "$on_disk")); do
+		echo "${name}: listed in tests.yaml, but e2e-tests/tests/${name} does not exist" >&2
+		errors=$((errors + 1))
+	done
+
+	# Every message must use the selected node: yq prints a bare string literal even when
+	# nothing was selected.
+	local problems
+	problems=$(yq '
+		(.tests | keys) as $tests
+		| (
+			(.tests | to_entries | .[] | select(.value.suites == null) | .key + ": missing suites (use `suites: []` for a test no CI job runs)"),
+			(.tests | to_entries | .[] | select((.value.groups // []) | length == 0) | .key + ": missing groups"),
+			(.tests | to_entries | .[] | select(.value | keys | any_c(. != "suites" and . != "groups")) | .key + ": unknown keys, only suites and groups are allowed"),
+			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {})) | to_entries | .[] | .key as $where | .value[]
+				| select(.name == null or .reason == null) | $where + ": every skip needs a name and a reason: " + (. | to_json(0))),
+			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {})) | to_entries | .[] | .key as $where | .value[]
+				| select(.name as $n | $tests | any_c(. == $n) | not) | $where + ": skips unknown test " + .name),
+			((.pgVersionSkips // [])[] | select((.versions // []) | length == 0) | "pgVersionSkips: every entry needs versions: " + (. | to_json(0))),
+			((.pgVersionSkips // [])[] | .tests[] | select(.name == null or .reason == null) | "pgVersionSkips: every skip needs a name and a reason: " + (. | to_json(0))),
+			((.pgVersionSkips // [])[] | .tests[] | select(.name as $n | $tests | any_c(. == $n) | not) | "pgVersionSkips: skips unknown test " + .name)
+		)
+	' "$TESTS_YAML")
+	if [[ -n $problems ]]; then
+		echo "$problems" >&2
+		errors=$((errors + $(echo "$problems" | wc -l)))
+	fi
+
+	if [[ $errors -gt 0 ]]; then
+		echo "${errors} problem(s) in tests.yaml" >&2
+		exit 1
+	fi
+	echo "tests.yaml OK for $(echo "$listed" | wc -l | tr -d ' ') tests"
+}
+
+case "${1:-}" in
+	list) shift; cmd_list "$@" ;;
+	check) shift; cmd_check "$@" ;;
+	-h | --help | "") usage ;;
+	*) echo "unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac

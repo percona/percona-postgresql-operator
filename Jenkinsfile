@@ -128,10 +128,15 @@ void pushArtifactFile(String FILE_NAME) {
 void initTests() {
     echo "Populating tests into the tests array!"
 
-    def records = readCSV file: 'e2e-tests/run-pr.csv'
+    sh 'e2e-tests/select-tests.sh check'
+    def pgVersionArg = env.PG_VER ? "--pg-version ${env.PG_VER}" : ""
+    def records = sh(
+        script: "e2e-tests/select-tests.sh list --suite pr --platform gke ${pgVersionArg}",
+        returnStdout: true
+    ).trim().split('\n').findAll { it }
 
     for (int i=0; i<records.size(); i++) {
-        tests.add(["name": records[i][0], "cluster": "NA", "result": "skipped", "time": "0"])
+        tests.add(["name": records[i], "cluster": "NA", "result": "skipped", "time": "0"])
     }
 
     markPassedTests()
@@ -444,8 +449,8 @@ pipeline {
                 }
             }
             steps {
-                initTests()
                 prepareNode()
+                initTests()
                 script {
                     if (AUTHOR_NAME == 'null') {
                         AUTHOR_NAME = sh(script: "git show -s --pretty=%ae | awk -F'@' '{print \$1}'", , returnStdout: true).trim()

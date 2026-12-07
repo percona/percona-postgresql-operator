@@ -1,0 +1,302 @@
+# List of e2e tests and the CI runs they belong to. Read by e2e-tests/select-tests.sh (needs yq v4):
+#   e2e-tests/select-tests.sh list --suite pr
+#   e2e-tests/select-tests.sh list --suite release --platform openshift --pg-version 16 --ubi ubi10
+#   e2e-tests/select-tests.sh list --suite pr --group backup --group pitr
+#   e2e-tests/select-tests.sh check
+# Every directory in e2e-tests/tests must be listed here; `check` fails otherwise.
+#
+# suites: pr, release, minikube, community
+#   pr         tests of the PR job (Jenkinsfile)
+#   release    tests of the release jobs on every platform
+#   minikube   tests of the minikube jobs
+#   community  tests of the jobs with PG_DISTRIBUTION=community images
+#   A test with `suites: []` is kept in the list but runs in no CI job.
+# groups: backup, chaos, core, extensions, major-upgrade, migration, monitoring, networking,
+#         pitr, replication, security, storage, tde, tls, upgrade, users
+#
+# Skips remove a test from every suite for one platform, architecture, UBI version or
+# PostgreSQL major version. Each skip needs a reason.
+
+platformSkips:
+  eks:
+    - name: k8s-upgrade
+      reason: Kubernetes upgrade is implemented only for GKE and DOKS
+  aks:
+    - name: k8s-upgrade
+      reason: Kubernetes upgrade is implemented only for GKE and DOKS
+  openshift:
+    - name: k8s-upgrade
+      reason: Kubernetes upgrade is implemented only for GKE and DOKS
+  rancher:
+    - name: k8s-upgrade
+      reason: Kubernetes upgrade is implemented only for GKE and DOKS
+  minikube:
+    - name: k8s-upgrade
+      reason: Kubernetes upgrade is implemented only for GKE and DOKS
+  gke: []
+  doks: []
+
+archSkips:
+  arm64:
+    - name: operator-upgrade-extensions
+      reason: pg_cron-*-arm64.tar.gz is not in the extension storage
+
+# UBI base of the PostgreSQL images (see the _UBI* keys in e2e-tests/release_versions);
+# images without a suffix are ubi9.
+ubiSkips:
+  ubi8: []
+  ubi9: []
+  ubi10: []
+
+pgVersionSkips:
+  - versions: [14, 15, 16]
+    tests:
+      - name: pg-tde
+        reason: pg_tde requires PostgreSQL 17+
+      - name: pg-tde-wal-encrypt
+        reason: pg_tde requires PostgreSQL 17+
+      - name: start-from-backup-tde
+        reason: pg_tde requires PostgreSQL 17+
+
+tests:
+  backup-enable-disable:
+    suites: [pr, release, minikube, community]
+    groups: [backup]
+
+  builtin-extensions:
+    suites: [pr, release, community]
+    groups: [extensions]
+
+  cert-management-policy:
+    suites: [pr, release, community]
+    groups: [tls]
+
+  cert-manager-tls:
+    suites: [pr, release]
+    groups: [tls]
+
+  custom-envs:
+    suites: [pr, release, community]
+    groups: [core]
+
+  custom-extensions:
+    suites: [pr, release]
+    groups: [extensions]
+
+  custom-tls:
+    suites: [pr, release, minikube, community]
+    groups: [tls]
+
+  database-init-sql:
+    suites: [pr, release, minikube, community]
+    groups: [core]
+
+  demand-backup:
+    suites: [pr, release, minikube, community]
+    groups: [backup]
+
+  demand-backup-offline-snapshot:
+    suites: [pr, release]
+    groups: [backup, storage]
+
+  dynamic-configuration:
+    suites: [pr, release, community]
+    groups: [core]
+
+  extra-volumes:
+    suites: [pr, release, community]
+    groups: [core, storage]
+
+  finalizers:
+    suites: [pr, release, minikube, community]
+    groups: [core]
+
+  huge-pages:
+    suites: [pr, release]
+    groups: [core]
+
+  init-deploy:
+    suites: [pr, release, minikube, community]
+    groups: [core]
+
+  k8s-upgrade:
+    suites: [release]
+    groups: [upgrade]
+
+  ldap:
+    suites: [pr, release, community]
+    groups: [security, users]
+
+  ldap-tls:
+    suites: [pr, release, community]
+    groups: [security, tls, users]
+
+  logcollection:
+    suites: [pr, release]
+    groups: [monitoring]
+
+  logical-replica:
+    suites: [pr, release, minikube, community]
+    groups: [replication]
+
+  major-upgrade-14-to-15:
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade]
+
+  major-upgrade-14-to-15-postgis:
+    suites: [release]
+    groups: [major-upgrade, upgrade, extensions]
+
+  major-upgrade-15-to-16:
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade]
+
+  major-upgrade-15-to-16-postgis:
+    suites: [release]
+    groups: [major-upgrade, upgrade, extensions]
+
+  major-upgrade-16-to-17:
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade]
+
+  major-upgrade-16-to-17-postgis:
+    suites: [release]
+    groups: [major-upgrade, upgrade, extensions]
+
+  major-upgrade-17-to-18:
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade]
+
+  major-upgrade-17-to-18-postgis:
+    suites: [release]
+    groups: [major-upgrade, upgrade, extensions]
+
+  major-upgrade-18-to-19:
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade]
+
+  major-upgrade-18-to-19-postgis:
+    suites: [release]
+    groups: [major-upgrade, upgrade, extensions]
+
+  major-upgrade-logical-replica:
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade, replication]
+
+  migration-backup-s3:
+    # Migration from operator v1, which supports PostgreSQL 14 at most.
+    suites: []
+    groups: [migration]
+
+  migration-data-volumes:
+    # Migration from operator v1, which supports PostgreSQL 14 at most.
+    suites: []
+    groups: [migration]
+
+  migration-from-crunchy-backup-restore:
+    suites: [pr, release]
+    groups: [migration]
+
+  migration-from-crunchy-pv:
+    suites: [pr, release]
+    groups: [migration]
+
+  migration-from-crunchy-standby:
+    suites: [pr, release]
+    groups: [migration]
+
+  monitoring:
+    suites: [pr, release]
+    groups: [monitoring]
+
+  one-pod:
+    suites: [pr, release, minikube, community]
+    groups: [core]
+
+  operator-self-healing:
+    suites: [pr, release, minikube, community]
+    groups: [chaos]
+
+  operator-upgrade-cert-manager:
+    suites: [pr, release]
+    groups: [upgrade, tls]
+
+  operator-upgrade-extensions:
+    suites: [pr, release]
+    groups: [upgrade, extensions]
+
+  pg-tde:
+    suites: [pr, release]
+    groups: [security, tde]
+
+  pg-tde-wal-encrypt:
+    suites: [pr, release]
+    groups: [security, tde]
+
+  pgbouncer:
+    suites: [pr, release, minikube, community]
+    groups: [networking]
+
+  pitr:
+    suites: [pr, release, community]
+    groups: [backup, pitr]
+
+  repo-host-autogrow:
+    suites: [pr, release, community]
+    groups: [backup, storage]
+
+  scaling:
+    suites: [pr, release, minikube, community]
+    groups: [core]
+
+  scheduled-backup:
+    suites: [pr, release, minikube]
+    groups: [backup]
+
+  self-healing:
+    suites: [pr, release, minikube, community]
+    groups: [chaos]
+
+  sidecars:
+    suites: [pr, release, community]
+    groups: [core]
+
+  standby-pgbackrest:
+    suites: [pr, release, community]
+    groups: [replication, backup]
+
+  standby-streaming:
+    suites: [pr, release, community]
+    groups: [replication]
+
+  start-from-backup:
+    suites: [pr, release, minikube, community]
+    groups: [backup]
+
+  start-from-backup-tde:
+    suites: [release]
+    groups: [backup, security, tde]
+
+  start-from-volumes:
+    suites: [pr, release, community]
+    groups: [backup, storage]
+
+  tablespaces:
+    suites: [pr, release, community]
+    groups: [storage]
+
+  telemetry-transfer:
+    suites: [pr, release, minikube, community]
+    groups: [core]
+
+  upgrade-consistency:
+    suites: [pr, release, minikube]
+    groups: [upgrade]
+
+  upgrade-minor:
+    suites: [pr, release, minikube]
+    groups: [upgrade]
+
+  users:
+    suites: [pr, release, minikube, community]
+    groups: [users]
