@@ -4,6 +4,11 @@ name: Docs build publish PR
 # - Version not published yet (release): one PR "Publish docs X.Y.Z", updated on every push.
 # - Version already published (update): a new PR for every change.
 # Merging the PR is what publishes the docs.
+#
+# Started by pushes to security/X.Y.Z from people, and by workflow_dispatch from
+# "Docs production branch", "Docs backport" and "Docs refresh": their pushes use
+# GITHUB_TOKEN, which doesn't start push workflows.
+# Needs the repository setting "Allow GitHub Actions to create and approve pull requests".
 on:
   push:
     # No paths filter: creating security/X.Y.Z must start a build even when it
@@ -19,7 +24,8 @@ on:
         description: Commit on that branch to build. Empty means the branch head
         required: false
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 concurrency:
   group: docs-build-${{ inputs.branch || github.ref_name }}-${{ inputs.commit || github.sha }}
   cancel-in-progress: true
@@ -33,15 +39,16 @@ jobs:
         with:
           ref: ${{ inputs.commit || inputs.branch || github.sha }}
           fetch-depth: 0
-          token: ${{ secrets.ROBOT_TOKEN }}
-      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
       - run: pip install -r docs/requirements.txt
       - name: Build into a publish-update branch
         env:
           CI: 'true'
-          MKDOCS_GIT_COMMITTERS_APIKEY: ${{ secrets.ROBOT_TOKEN }}
+          MKDOCS_GIT_COMMITTERS_APIKEY: ${{ github.token }}
         run: |
           git config user.name "GitHub Action"
           git config user.email "github-action@users.noreply.github.com"
@@ -52,7 +59,7 @@ jobs:
       - name: Open or update the PR to publish
         if: env.MODE != 'none'
         env:
-          GH_TOKEN: ${{ secrets.ROBOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           BODY="Built from \`$SRC\` at $SHORT. Merging this pull request publishes docs $RELEASE.

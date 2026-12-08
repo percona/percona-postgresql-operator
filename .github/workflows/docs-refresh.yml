@@ -14,7 +14,9 @@ on:
     - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
+  actions: write
 concurrency:
   group: docs-refresh
   cancel-in-progress: false
@@ -28,10 +30,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          token: ${{ secrets.ROBOT_TOKEN }}
       - name: Refresh open PRs
         env:
-          GH_TOKEN: ${{ secrets.ROBOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git fetch -q origin '+refs/heads/security/*:refs/remotes/origin/security/*' '+refs/heads/publish-update/*:refs/remotes/origin/publish-update/*' publish
@@ -53,9 +54,9 @@ jobs:
                 continue
               fi
               [ "$UPTODATE" = 1 ] && continue
-              echo "Rebuilding #$NUM"; gh workflow run docs-build.yml -f branch="security/$VER" -f commit="$(git rev-parse "$SHA")"
+              echo "Rebuilding #$NUM"; gh workflow run docs-build.yml --ref main -f branch="security/$VER" -f commit="$(git rev-parse "$SHA")"
             else
               [ "$UPTODATE" = 1 ] && continue
-              echo "Rebuilding #$NUM"; gh workflow run docs-build.yml -f branch="security/$NAME"
+              echo "Rebuilding #$NUM"; gh workflow run docs-build.yml --ref main -f branch="security/$NAME"
             fi
           done

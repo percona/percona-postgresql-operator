@@ -1,6 +1,8 @@
 name: Docs backport to production branch
 # Cherry-picks merged pull requests labeled "docs-publish" from main into the production
-# branch security/X.Y.Z, which starts "Docs build publish PR".
+# branch security/X.Y.Z, then starts "Docs build publish PR" for it. The push uses
+# GITHUB_TOKEN, which doesn't start push workflows, so the build is started with
+# workflow_dispatch.
 # Target: the branch named in a label "docs-publish:security/X.Y.Z", otherwise the newest security/X.Y.Z.
 #
 # Runs on push to main, not on pull_request_target: GitHub blocks pull_request_target
@@ -16,7 +18,10 @@ on:
         description: Number of a merged pull request to main to backport
         required: true
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
 concurrency:
   # One backport at a time: two quick merges must not race pushing the same production branch
   group: docs-backport
@@ -29,10 +34,9 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ secrets.ROBOT_TOKEN }}
       - name: Cherry-pick labeled pull requests
         env:
-          GH_TOKEN: ${{ secrets.ROBOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_INPUT: ${{ inputs.pr }}
           BEFORE: ${{ github.event.before }}
@@ -74,6 +78,7 @@ jobs:
               git switch -q -C "$T" "origin/$T"
               if git cherry-pick -x "$SHA"; then
                 git push -q origin "$T"
+                gh workflow run docs-build.yml -R "$REPO" --ref main -f branch="$T"
                 gh pr comment "$PR" -R "$REPO" --body "Cherry-picked into \`$T\`. A pull request to \`publish\` follows."
               else
                 git cherry-pick --abort
@@ -84,7 +89,8 @@ jobs:
           git cherry-pick -x $SHA
           # resolve the conflicts, then
           git push origin $T
-          \`\`\`"
+          \`\`\`
+          A push from your computer starts the docs build."
                 exit 1
               fi
             done
