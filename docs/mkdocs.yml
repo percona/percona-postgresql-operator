@@ -1,0 +1,8 @@
+# MkDocs configuration for default Material-themed build
+INHERIT: mkdocs-base.yml
+
+# Google Analytics configuration 
+extra:
+  analytics:
+    provider: google
+    property: G-J4J70BNH0G
