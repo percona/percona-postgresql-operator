@@ -242,6 +242,7 @@ create_sdk_workspace() {
 			|| abort "Failed to init operator-sdk"
 
 		rm -f ./*.go go.*
+		rm -rf cmd test
 
 		crd_gvks="$(
 			yq \
