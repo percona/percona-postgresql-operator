@@ -3,7 +3,7 @@
 # shellcheck disable=SC2016,SC2155
 set -euo pipefail
 
-redhat_release="${VERSION}"
+redhat_release="${VERSION:?Environment variable VERSION is required}"
 redhat_registry="registry.connect.redhat.com"
 redhat_catalog_api="${REDHAT_CATALOG_API:-https://catalog.redhat.com/api/containers/v1}"
 redhat_catalog_curl_timeout="${REDHAT_CATALOG_CURL_TIMEOUT:-90}"
