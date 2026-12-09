@@ -180,6 +180,11 @@ func updateCommandRestorableTime(archive *string, walEncryption bool) {
 		waldump = "pg_tde_waldump -k $PGDATA/pg_tde"
 	}
 
-	*archive += ` && timestamp=$(` + waldump + ` -r Transaction "%p" | ` + extractCommitTime + ` | tail -n 1 | ` + validateCommitTime + `);`
-	*archive += ` if [ ! -z ${timestamp} ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi`
+	// The timestamp step is grouped behind archive-push so that its exit status
+	// cannot mask a failed push: PostgreSQL only recycles a WAL segment when
+	// archive_command exits zero, so a failed push must exit non-zero. The
+	// trailing "true" keeps a successful push exiting zero even when the
+	// pipeline finds no commit timestamp.
+	*archive += ` && { timestamp=$(` + waldump + ` -r Transaction "%p" | ` + extractCommitTime + ` | tail -n 1 | ` + validateCommitTime + `);`
+	*archive += ` if [ -n "${timestamp}" ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi; true; }`
 }
