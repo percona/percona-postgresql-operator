@@ -1,4 +1,4 @@
-<!-- Last verified: 2026-12-04 -->
+<!-- Last verified: 2026-12-09 -->
 # Documentation: notes for coding agents
 
 Read the root [`AGENTS.md`](../AGENTS.md) first. These rules cover `docs/`: how to document a code change so the docs team can review and publish it with few edits. Human contributors follow [`CONTRIBUTING-documentation.md`](../CONTRIBUTING-documentation.md).
@@ -118,7 +118,7 @@ New pages follow this order. On an existing page, add only the parts the change 
 4. **Before you start:** prerequisites, with a link and a reason for each, such as Operator version, storage, permissions or another configured feature.
 5. **Steps or reference content:** numbered steps for tasks, tables for options.
 6. **Verify:** a command and the expected output that confirms success.
-7. **Troubleshooting:** only failures specific to this task, as symptom, cause and fix. Link to `debug.md` for the rest.
+7. **Troubleshooting:** only failures specific to this task, as symptom, cause and fix entries. See "Write troubleshooting entries".
 8. **Next steps:** one link to the logical next task, as a button. Other useful links go under "See also".
 
 Reference and explanation pages skip the sections that don't apply, such as Verify.
@@ -138,6 +138,41 @@ keywords: [backup, schedule, pgbackrest, s3, gcs, azure]
 - `description`: one sentence about what the reader can do, under 160 characters. It's the search result snippet.
 - `keywords`: 3 to 7 terms that users search for.
 - Add frontmatter only to new pages. Leave existing pages without frontmatter as they are: the docs team adds it to all pages at once.
+
+### Make the page self-contained
+
+Readers land on the page directly, from search or an AI assistant. They haven't read the previous page and don't know the PR. You have context they don't: the diff, the ticket, the pages you read. Don't let it leak onto the page as gaps.
+
+- List every prerequisite in "Before you start": Operator version, running cluster, storage, permissions, any feature that must be set up first. Give each a reason and a link to the page that sets it up.
+- Name options by their full path, such as `spec.backups.pgbackrest.repos`, not "the repos section". Say what each placeholder stands for.
+- Give complete examples that work after the reader fills in the placeholders. Don't rely on an example from another page.
+- State versions explicitly: "Starting with version 3.2.0", not "now" or "in this release".
+- Don't write "as described earlier" or "the previous step" about another page.
+- Explain a term the first time you use it, or link to the page that explains it.
+
+Self-contained doesn't mean repeating everything. When a concept or procedure is explained on another page, summarize it in one sentence and link there with context.
+
+### Write troubleshooting entries
+
+Troubleshooting covers only failures specific to the task on this page. Write each failure as its own entry:
+
+```markdown
+### <Short description of the symptom, for example "Backup Pod stays Pending">
+
+**Symptom:** <What the reader sees: an error message, a Pod state, a status.>
+
+**Cause:** <Why it happens.>
+
+**Fix:**
+
+1. <Step.>
+2. <Step.> See [<Page title>](<page>.md) to <what the reader does there>.
+```
+
+- Use the symptom as the heading, so readers scanning for their error find it.
+- Copy error messages and states exactly as the Operator or Kubernetes shows them.
+- If one symptom has several causes, write one entry per cause, each with its own fix.
+- End the section with a link to the central troubleshooting page: "For other issues, see [Initial troubleshooting](debug.md)." Failures that aren't specific to this task go there, not on the task page.
 
 ### How much detail
 
