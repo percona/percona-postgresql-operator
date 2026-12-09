@@ -520,6 +520,7 @@ spec:
   backups:
 #    enabled: true
 #    trackLatestRestorableTime: true
+#    trackLatestRestorableTimeInterval: 10s
 #    volumeSnapshots:
 #      mode: offline
 #      className: VOLUME-SNAPSHOT-CLASS

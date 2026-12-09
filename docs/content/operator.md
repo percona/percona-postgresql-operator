@@ -1450,6 +1450,14 @@ When disabled, the Operator stops updating that helper field. Starting with Oper
 | ---------- | ------- |
 | :material-toggle-switch-outline: boolean | `true` |
 
+### `backups.trackLatestRestorableTimeInterval`
+
+How often the Operator checks for a newer [latest restorable time](backups-pitr.md#latest-restorable-time) while `backups.trackLatestRestorableTime` is enabled. Each check runs `pgbackrest info` against the backup repository. A longer interval sends fewer requests to the backup storage but updates `status.latestRestorableTime` less often. A change takes effect after the next check. Format: Go duration (e.g. `60s` or `5m`), at least `1s`. Default: `10s`.
+
+| Value type | Example |
+| ---------- | ------- |
+| :material-code-string: string | `60s` |
+
 ### `backups.volumeSnapshots.className`
 
 Name of the [VolumeSnapshotClass :octicons-link-external-16:](https://kubernetes.io/docs/concepts/storage/volume-snapshots/) to use when creating [PVC snapshots](backups-pvc-snapshots.md). When set, the Operator creates a volume snapshot in coordination with each backup. Snapshots enable much faster restores when provisioning new clusters. Requires the `BackupSnapshots=true` feature gate.

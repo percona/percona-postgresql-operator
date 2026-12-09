@@ -30,6 +30,11 @@ func (in *Backups) DeepCopyInto(out *Backups) {
 		*out = new(bool)
 		**out = **in
 	}
+	if in.TrackLatestRestorableTimeInterval != nil {
+		in, out := &in.TrackLatestRestorableTimeInterval, &out.TrackLatestRestorableTimeInterval
+		*out = new(v1.Duration)
+		**out = **in
+	}
 	if in.VolumeSnapshots != nil {
 		in, out := &in.VolumeSnapshots, &out.VolumeSnapshots
 		*out = new(VolumeSnapshots)
