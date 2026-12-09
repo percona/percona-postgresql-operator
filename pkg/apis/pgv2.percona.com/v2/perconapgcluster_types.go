@@ -5,6 +5,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"time"
 
 	gover "github.com/hashicorp/go-version"
 	"github.com/pkg/errors"
@@ -1040,6 +1041,13 @@ type Backups struct { //nolint:recvcheck
 	// Enable tracking latest restorable time
 	TrackLatestRestorableTime *bool `json:"trackLatestRestorableTime,omitempty"`
 
+	// How often to check for a newer latest restorable time while tracking
+	// is enabled, as a duration such as 60s or 5m. Each check runs
+	// pgbackrest info against the backup repository. Defaults to 10s.
+	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1s')",message="must be a duration of at least 1s, such as 60s or 5m"
+	// +optional
+	TrackLatestRestorableTimeInterval *metav1.Duration `json:"trackLatestRestorableTimeInterval,omitempty"`
+
 	// VolumeSnapshots configuration
 	// +optional
 	VolumeSnapshots *VolumeSnapshots `json:"volumeSnapshots,omitempty"`
@@ -1122,6 +1130,22 @@ func (b Backups) IsVolumeSnapshotsEnabled() bool {
 
 func (b Backups) IsEnabled() bool {
 	return b.Enabled == nil || *b.Enabled
+}
+
+// DefaultTrackLatestRestorableTimeInterval is how often the operator checks
+// for a newer latest restorable time when trackLatestRestorableTimeInterval
+// is not set.
+const DefaultTrackLatestRestorableTimeInterval = 10 * time.Second
+
+// GetTrackLatestRestorableTimeInterval returns how often the operator checks
+// for a newer latest restorable time. It falls back to the default when the
+// interval is not set or is not positive, which the CRD does not allow.
+func (b Backups) GetTrackLatestRestorableTimeInterval() time.Duration {
+	interval := ptr.Deref(b.TrackLatestRestorableTimeInterval, metav1.Duration{}).Duration
+	if interval <= 0 {
+		return DefaultTrackLatestRestorableTimeInterval
+	}
+	return interval
 }
 
 func (b Backups) ToCrunchy(version string) crunchyv1beta1.Backups {

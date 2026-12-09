@@ -54,9 +54,23 @@ Consider the following:
 * The timestamp reflects the last archived WAL with commits, not the current tip of the primary. By default, PostgreSQL switches WAL every 60 seconds. This interval is defined by the `archive_timeout` option.
 * If the field is empty or stale while you test on an idle cluster, create a small write transaction (for example, an `INSERT` or `UPDATE`) and wait for the next WAL archive.
 
+### Change how often the Operator checks
+
+The Operator checks for a newer latest restorable time every 10 seconds. Each check runs `pgbackrest info` against the backup repository, so with S3-compatible storage every check sends requests to the bucket.
+
+To send fewer requests and keep tracking, set a longer interval with the [backups.trackLatestRestorableTimeInterval](operator.md#backupstracklatestrestorabletimeinterval) option:
+
+```yaml
+spec:
+  backups:
+    trackLatestRestorableTimeInterval: 60s
+```
+
+The trade-off is that `status.latestRestorableTime` can be updated up to one interval later. The change takes effect after the next check.
+
 ### Disable latest restorable time tracking
 
-Set `backups.trackLatestRestorableTime` to `false` if you do not need this helper. For example, to reduce archive overhead or S3 API usage from status checks or if a restricted security policy conflicts with the tracking archive command.
+Set `backups.trackLatestRestorableTime` to `false` if you do not need this helper. For example, to reduce archive overhead or S3 API usage from status checks or if a restricted security policy conflicts with the tracking archive command. If you only need fewer S3 requests, [check less often](#change-how-often-the-operator-checks) instead.
 
 ```yaml
 spec:
