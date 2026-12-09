@@ -154,14 +154,27 @@ Self-contained doesn't mean repeating everything. When a concept or procedure is
 
 ### Write troubleshooting entries
 
-Troubleshooting covers only failures specific to the task on this page. Write each failure as its own entry:
+Readers usually arrive at troubleshooting with a symptom, often long after setup. Put each entry where they look for it, and only in one place:
+
+| Failure | Where the entry goes |
+|---|---|
+| Happens while doing the task on this page, caused by its settings | The Troubleshooting section of this page |
+| Happens later, during operation, in one area such as backups or restore | The troubleshooting page for that area, such as `debug-restore.md` |
+| Shared by several features: storage, images, TLS, permissions, connections, installation | The shared troubleshooting page for it in the Troubleshooting section |
+| A task page would get more than three or four entries | The area page. Keep a link to it on the task page |
+
+Write each failure as its own entry:
 
 ```markdown
-### <Short description of the symptom, for example "Backup Pod stays Pending">
+### <Short description of the symptom, for example "Backup Pod stays Pending"> {#<stable-anchor>}
 
 **Symptom:** <What the reader sees: an error message, a Pod state, a status.>
 
 **Cause:** <Why it happens.>
+
+**Recovers by itself:** <Yes, and when, or No.>
+
+**Risk to data:** <None, or what can be lost or stop working, and how soon.>
 
 **Fix:**
 
@@ -170,9 +183,12 @@ Troubleshooting covers only failures specific to the task on this page. Write ea
 ```
 
 - Use the symptom as the heading, so readers scanning for their error find it.
+- Give every entry a stable anchor. Other pages and alert runbooks link to it, so don't change it later.
 - Copy error messages and states exactly as the Operator or Kubernetes shows them.
+- Keep "Recovers by itself" and "Risk to data" for failures during operation. For connection failures, replace them with "Which side to fix": the client or the cluster.
 - If one symptom has several causes, write one entry per cause, each with its own fix.
-- End the section with a link to the central troubleshooting page: "For other issues, see [Initial troubleshooting](debug.md)." Failures that aren't specific to this task go there, not on the task page.
+- End each troubleshooting section with a link to the central troubleshooting page: "For other issues, see [Troubleshooting](debug.md)."
+- If `debug.md` has a symptom index, add a row for each new entry: what the reader sees, where they see it, and a link to the entry.
 
 ### How much detail
 
