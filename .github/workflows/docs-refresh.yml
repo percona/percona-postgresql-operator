@@ -1,0 +1,62 @@
+name: Docs refresh publish PRs
+# After a publish PR is merged, rebuild the other open publish PRs on top of the new
+# publish branch, and close update PRs whose change is already published.
+#
+# Why these triggers: a push to publish can't start this workflow, because push events
+# use the workflow file from the pushed branch, and publish holds only HTML.
+# - delete: merging a publish PR deletes its publish-update/* branch ("Automatically
+#   delete head branches" must be on). delete events run the workflow from main.
+# - schedule: safety net, in case a branch wasn't deleted.
+# - workflow_dispatch: run by hand.
+on:
+  delete:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: docs-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: >-
+      github.event_name != 'delete' ||
+      (github.event.ref_type == 'branch' && startsWith(github.event.ref, 'publish-update/'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Refresh open PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch -q origin '+refs/heads/security/*:refs/remotes/origin/security/*' '+refs/heads/publish-update/*:refs/remotes/origin/publish-update/*' publish
+          gh pr list --base publish --state open --json number,headRefName -q '.[] | "\(.number) \(.headRefName)"' |
+          while read -r NUM HEAD; do
+            case "$HEAD" in publish-update/*) ;; *) continue ;; esac
+            # Up to date if the PR branch already starts from the current publish
+            if git merge-base --is-ancestor origin/publish "origin/$HEAD" 2>/dev/null; then
+              echo "#$NUM $HEAD is up to date"; UPTODATE=1
+            else
+              UPTODATE=0
+            fi
+            NAME="${HEAD#publish-update/}"
+            if [[ "$NAME" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-([0-9a-f]+)$ ]]; then
+              VER="${BASH_REMATCH[1]}"; SHA="${BASH_REMATCH[2]}"
+              PUB=$(git log origin/publish --format=%B | grep -oE "Deployed [0-9a-f]+ to $VER( |$)" | head -1 | awk '{print $2}' || true)
+              if [ -n "$PUB" ] && git merge-base --is-ancestor "$SHA" "$PUB" 2>/dev/null; then
+                gh pr close "$NUM" --delete-branch --comment "Already published: commit $SHA is included in the published docs $VER."
+                continue
+              fi
+              [ "$UPTODATE" = 1 ] && continue
+              echo "Rebuilding #$NUM"; gh workflow run docs-build.yml --ref main -f branch="security/$VER" -f commit="$(git rev-parse "$SHA")"
+            else
+              [ "$UPTODATE" = 1 ] && continue
+              echo "Rebuilding #$NUM"; gh workflow run docs-build.yml --ref main -f branch="security/$NAME"
+            fi
+          done
