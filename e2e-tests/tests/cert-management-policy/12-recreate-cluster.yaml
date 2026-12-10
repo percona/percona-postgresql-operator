@@ -10,7 +10,7 @@ commands:
       cluster="cert-management-policy"
 
       kubectl -n "$NAMESPACE" delete perconapgcluster "$cluster" --wait=true
-      kubectl -n "$NAMESPACE" delete postgrescluster "$cluster" --wait=true --ignore-not-found
+      kubectl -n "$NAMESPACE" delete postgresclusters.upstream.pgv2.percona.com "$cluster" --wait=true --ignore-not-found
       kubectl -n "$NAMESPACE" delete pvc \
         -l postgres-operator.crunchydata.com/cluster="$cluster" --wait=true
       kubectl -n "$NAMESPACE" delete secret \

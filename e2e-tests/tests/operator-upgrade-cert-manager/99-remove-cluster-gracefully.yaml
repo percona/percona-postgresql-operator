@@ -13,8 +13,8 @@ commands:
       source ../../functions
 
       for c in operator-upgrade-cert-manager; do
-          kubectl -n ${NAMESPACE} patch postgrescluster $c --type=merge -p='{"metadata":{"finalizers":[]}}' 2>/dev/null || true
-          kubectl -n ${NAMESPACE} delete postgrescluster $c --ignore-not-found
+          kubectl -n ${NAMESPACE} patch postgresclusters.upstream.pgv2.percona.com $c --type=merge -p='{"metadata":{"finalizers":[]}}' 2>/dev/null || true
+          kubectl -n ${NAMESPACE} delete postgresclusters.upstream.pgv2.percona.com $c --ignore-not-found
       done
       remove_all_finalizers
       check_operator_panic

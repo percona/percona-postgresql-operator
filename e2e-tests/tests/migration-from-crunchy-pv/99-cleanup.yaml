@@ -18,14 +18,15 @@ commands:
 
       # Remove Crunchy source cluster if it still exists (e.g. test failed
       # before step 03 could delete it).
-      kubectl patch postgrescluster crunchy-source -n "${NAMESPACE}" \
+      kubectl patch postgresclusters.postgres-operator.crunchydata.com crunchy-source -n "${NAMESPACE}" \
         --type=json -p='[{"op":"replace","path":"/metadata/finalizers","value":[]}]' 2>/dev/null || true
-      kubectl delete postgrescluster crunchy-source -n "${NAMESPACE}" \
+      kubectl delete postgresclusters.postgres-operator.crunchydata.com crunchy-source -n "${NAMESPACE}" \
         --ignore-not-found || true
 
       # pgo was already uninstalled in step 03; this is a safety net in case
       # the test failed before reaching that step.
       helm uninstall pgo --namespace "${NAMESPACE}" --ignore-not-found || true
+      delete_crunchy_crds
 
       # Release the migrated PV back to the Delete policy so the storage
       # provisioner can reclaim it after the namespace is removed.

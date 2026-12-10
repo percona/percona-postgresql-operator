@@ -346,6 +346,12 @@ function wait_for_ready_containers() {
 	return 1
 }
 
+# Helm leaves the Crunchy CRDs behind. While they exist, the short name "postgrescluster" can resolve
+# to the Crunchy kind, and later tests on the same cluster fail to find their own objects.
+function delete_crunchy_crds() {
+	kubectl get crd -o name | grep '\.postgres-operator\.crunchydata\.com$' | xargs -r kubectl delete --ignore-not-found || true
+}
+
 function destroy_operator() {
 	kubectl -n "${OPERATOR_NS:-$NAMESPACE}" delete deployment percona-postgresql-operator --force --grace-period=0 || true
 	if [[ $OPERATOR_NS ]]; then
@@ -725,7 +731,7 @@ function assert_pg_tde_key_info_uid() {
 	local cluster=${2}
 
 	local uid
-	uid=$(kubectl -n "${NAMESPACE}" get postgrescluster "${cluster}" -o jsonpath='{.metadata.uid}')
+	uid=$(kubectl -n "${NAMESPACE}" get postgresclusters.upstream.pgv2.percona.com "${cluster}" -o jsonpath='{.metadata.uid}')
 
 	echo "Showing TDE key info"
 	local key_info
