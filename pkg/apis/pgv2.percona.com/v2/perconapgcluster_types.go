@@ -1132,10 +1132,10 @@ func (b Backups) IsEnabled() bool {
 	return b.Enabled == nil || *b.Enabled
 }
 
-// DefaultTrackLatestRestorableTimeInterval is how often the operator checks
+// defaultTrackLatestRestorableTimeInterval is how often the operator checks
 // for a newer latest restorable time when trackLatestRestorableTimeInterval
 // is not set.
-const DefaultTrackLatestRestorableTimeInterval = 10 * time.Second
+const defaultTrackLatestRestorableTimeInterval = 10 * time.Second
 
 // GetTrackLatestRestorableTimeInterval returns how often the operator checks
 // for a newer latest restorable time. It falls back to the default when the
@@ -1143,7 +1143,7 @@ const DefaultTrackLatestRestorableTimeInterval = 10 * time.Second
 func (b Backups) GetTrackLatestRestorableTimeInterval() time.Duration {
 	interval := ptr.Deref(b.TrackLatestRestorableTimeInterval, metav1.Duration{}).Duration
 	if interval <= 0 {
-		return DefaultTrackLatestRestorableTimeInterval
+		return defaultTrackLatestRestorableTimeInterval
 	}
 	return interval
 }
