@@ -351,6 +351,24 @@ function destroy_operator() {
 	if [[ $OPERATOR_NS ]]; then
 		kubectl delete namespace $OPERATOR_NS --force --grace-period=0 --ignore-not-found || true
 	fi
+	release_deleting_objects
+}
+
+# Objects that are being deleted wait for the operator to remove their finalizers. Without an
+# operator they keep the test namespace in Terminating until kuttl gives up and fails the test.
+# Only objects that already have a deletionTimestamp are touched, so tests that restart the
+# operator in the middle keep their finalizers.
+function release_deleting_objects() {
+	local kind name
+	for kind in perconapgclusters.pgv2.percona.com postgresclusters.upstream.pgv2.percona.com \
+		perconapgbackups.pgv2.percona.com perconapgrestores.pgv2.percona.com; do
+		kubectl -n "${NAMESPACE}" get "$kind" -o json 2>/dev/null \
+			| jq -r '.items[] | select(.metadata.deletionTimestamp and ((.metadata.finalizers // []) | length > 0)) | .metadata.name' \
+			| while IFS= read -r name; do
+				echo "Removing finalizers from $kind/$name: it is being deleted and the operator is gone"
+				kubectl -n "${NAMESPACE}" patch "$kind" "$name" --type=merge -p '{"metadata":{"finalizers":[]}}' || true
+			done
+	done
 }
 
 function get_operator_pod() {
