@@ -1,4 +1,4 @@
-<!-- Last verified: 2026-12-09 -->
+<!-- Last verified: 2026-12-11 -->
 # Documentation: notes for coding agents
 
 Read the root [`AGENTS.md`](../AGENTS.md) first. These rules cover `docs/`: how to document a code change so the docs team can review and publish it with few edits. Human contributors follow [`CONTRIBUTING-documentation.md`](../CONTRIBUTING-documentation.md).
@@ -22,7 +22,7 @@ Read the diff, the PR description and the Jira ticket, if the developer gives yo
 
 - What can the user do now that they couldn't before?
 - What must be in place first: Operator or PostgreSQL version, another feature enabled, storage, permissions, platform or node setup? These go into "Before you start".
-- What does the user touch: a Custom Resource option, a default value, a `kubectl` command, a status, an image, a Helm value, a log message?
+- What does the user touch: a Custom Resource option, a default value, a `kubectl` command, a status, an image, an environment variable, a Helm value, a log message?
 - What are the limits: unsupported setups, things that stay manual?
 - Is there a safety risk: data loss, downtime, Pod restarts, failover?
 
@@ -41,7 +41,9 @@ Every changed behavior must be fixed on every page that describes the old one. I
 | Change | Document it in |
 |---|---|
 | New or changed user-facing feature or behavior | A feature description: what it is, why users should care, what they gain, how it works, requirements and limitations. Then the how-to page for the task, and the reference |
-| Custom Resource option added, changed, removed, or new default | Always the reference, `operator.md`. Also the how-to page if users act on it |
+| Custom Resource option added, changed, removed, or new default | Always the reference page for that resource: `operator.md` for `PerconaPGCluster`, or `backup-resource-options.md`, `restore-options.md`, `upgrade-options.md`, `secret-options.md` for the others. If the option can't be changed after the cluster is created, also `immutable-options.md`. Also the how-to page if users act on it |
+| Environment variable added, changed or removed | `env-var-operator.md` for the Operator Deployment, `env-var-cluster.md` for cluster components |
+| Helm chart value needed | Your summary only. The charts live in [percona/percona-helm-charts](https://github.com/percona/percona-helm-charts): name the values that need to change |
 | Status, condition, event or log message that users see | `cr-statuses.md` or the matching troubleshooting page |
 | Supported versions, images, platforms | Your summary only. The docs team updates `System-Requirements.md` and the versions at release time |
 | Internal only: refactoring, tests, CI, logging for developers | Nothing. Say so in your summary |
@@ -188,7 +190,7 @@ Write each failure as its own entry:
 - Keep "Recovers by itself" and "Risk to data" for failures during operation. For connection failures, replace them with "Which side to fix": the client or the cluster.
 - If one symptom has several causes, write one entry per cause, each with its own fix.
 - End each troubleshooting section with a link to the central troubleshooting page: "For other issues, see [Troubleshooting](debug.md)."
-- If `debug.md` has a symptom index, add a row for each new entry: what the reader sees, where they see it, and a link to the entry.
+- Once `debug.md` has a symptom index, add a row for each new entry: what the reader sees, where they see it, and a link to the entry. K8SPG-1242 adds the index.
 
 ### How much detail
 
@@ -212,7 +214,8 @@ Test: if a reader can't act on a sentence or doesn't need it to decide something
 Percona style first, then the Google developer documentation style guide.
 
 - Address the reader as "you". Use the imperative for steps: "Apply the Custom Resource."
-- Use present tense and active voice. Write "the Operator", not "it" or "PGO".
+- Use present tense and active voice.
+- Call this Operator "the Operator", not "it" or "PGO". Use "PGO" only for the Crunchy Data operator, and keep it in names that contain it, such as environment variables.
 - Keep sentences short: one idea per sentence. Put the key point first in headings and paragraphs.
 - Avoid parentheses. Reword the content as two or more sentences instead.
 - Use plain words. Explain a term the first time you use it. Spell out abbreviations on first use.
@@ -242,7 +245,7 @@ Percona style first, then the Google developer documentation style guide.
 
 ## Step 6. Hand over
 
-End with a summary for the developer and the docs reviewer:
+End with a summary for the developer and the docs reviewer. Add it to the pull request description under a **Documentation** heading:
 
 - **Personas and journey stage** the change serves
 - **Behavior change:** what worked differently before, and what existing users must do on upgrade
@@ -252,7 +255,7 @@ End with a summary for the developer and the docs reviewer:
 - **Open questions:** claims you couldn't confirm, decisions for the docs team
 - **Release notes line:** one sentence about the user benefit, for the docs team
 
-Then run `mkdocs build --strict` from `docs/` if the environment allows it, and report the result.
+Then build the docs with `mkdocs build --strict` from `docs/` if the environment allows it, and report the result. Install the requirements first, as [Build the documentation](../CONTRIBUTING-documentation.md#build-the-documentation) describes.
 
 ## Don't
 
@@ -263,4 +266,4 @@ Then run `mkdocs build --strict` from `docs/` if the environment allows it, and 
 - Don't change existing values in `docs/variables.yml`. If the change needs a new value, such as a new component version, add a new variable and say so in your summary.
 - Don't restructure, split or merge pages. Propose it in the summary instead.
 - Don't add the `docs-publish` label. Docs go live with the next release; the docs team decides on earlier publishing.
-- Don't mention AI anywhere in the docs.
+- Don't mention that the docs or the change were written with AI.

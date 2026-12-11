@@ -1,4 +1,4 @@
-<!-- Last verified: 2026-11-03 -->
+<!-- Last verified: 2026-12-11 -->
 # Percona Operator for PostgreSQL: notes for coding agents
 
 Kubernetes operator (Go, controller-runtime) for PostgreSQL, built on
