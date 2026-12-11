@@ -1010,6 +1010,11 @@ func generateBackupJobSpecIntent(ctx context.Context, postgresCluster *v1beta1.P
 
 	// set the priority class name, tolerations, and affinity, if they exist
 	if postgresCluster.Spec.Backups.PGBackRest.Jobs != nil {
+		// K8SPG-1299: backup Jobs ignored jobs.securityContext. Restore Jobs already
+		// apply it (K8SPG-514). Keep initialize.PodSecurityContext() when it is unset.
+		if postgresCluster.Spec.Backups.PGBackRest.Jobs.SecurityContext != nil {
+			jobSpec.Template.Spec.SecurityContext = postgresCluster.Spec.Backups.PGBackRest.Jobs.SecurityContext
+		}
 		jobSpec.Template.Spec.Tolerations = postgresCluster.Spec.Backups.PGBackRest.Jobs.Tolerations
 		jobSpec.Template.Spec.Affinity = postgresCluster.Spec.Backups.PGBackRest.Jobs.Affinity
 		jobSpec.Template.Spec.PriorityClassName = initialize.FromPointer(postgresCluster.Spec.Backups.PGBackRest.Jobs.PriorityClassName)
