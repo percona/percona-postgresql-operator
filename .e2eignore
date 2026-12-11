@@ -4,8 +4,11 @@ examples/**
 licenses/**
 code-of-conduct.md
 CONTRIBUTING.md
+CONTRIBUTING-documentation.md
 LICENSE.md
 README.md
 .gitignore
 e2e-tests/release_versions
 .e2eignore
+AGENTS.md
+**/AGENTS.md
