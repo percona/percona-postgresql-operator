@@ -5,6 +5,9 @@
 package pgbackrest
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -88,13 +91,13 @@ func TestPostgreSQLParameters(t *testing.T) {
 			"archive_mode": "on",
 			"archive_command": strings.Join([]string{
 				`pgbackrest --stanza=db archive-push "%p" `,
-				`&& timestamp=$(pg_waldump -r Transaction "%p" | `,
+				`&& { timestamp=$(pg_waldump -r Transaction "%p" | `,
 				`grep -oP "COMMIT \K[^;]+" | `,
 				`sed -E "s/([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}) (UTC|[\\+\\-][0-9]{2})/\1T\2\3/" | `,
 				`sed "s/UTC/Z/" | `,
 				"tail -n 1 | ",
 				`grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}(Z|[\+\-][0-9]{2})$"); `,
-				"if [ ! -z ${timestamp} ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi",
+				"if [ -n \"${timestamp}\" ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi; true; }",
 			}, ""),
 			"restore_command":        `/opt/crunchy/bin/restore-command-wrapper.sh pgbackrest --stanza=db archive-get %f "%p"`,
 			"track_commit_timestamp": "true",
@@ -168,13 +171,13 @@ func TestPostgreSQLParameters(t *testing.T) {
 			"archive_mode": "on",
 			"archive_command": strings.Join([]string{
 				`pgbackrest --stanza=db archive-push "%p" `,
-				`&& timestamp=$(pg_waldump -r Transaction "%p" | `,
+				`&& { timestamp=$(pg_waldump -r Transaction "%p" | `,
 				`grep -oP "COMMIT \K[^;]+" | `,
 				`sed -E "s/([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}) (UTC|[\\+\\-][0-9]{2})/\1T\2\3/" | `,
 				`sed "s/UTC/Z/" | `,
 				"tail -n 1 | ",
 				`grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}(Z|[\+\-][0-9]{2})$"); `,
-				"if [ ! -z ${timestamp} ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi",
+				"if [ -n \"${timestamp}\" ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi; true; }",
 			}, ""),
 			"restore_command":        `pgbackrest --stanza=db archive-get %f "%p"`,
 			"track_commit_timestamp": "true",
@@ -201,13 +204,13 @@ func TestPostgreSQLParameters(t *testing.T) {
 			"archive_mode": "on",
 			"archive_command": strings.Join([]string{
 				`pgbackrest --stanza=db archive-push "%p" `,
-				`&& timestamp=$(pg_waldump -r Transaction "%p" | `,
+				`&& { timestamp=$(pg_waldump -r Transaction "%p" | `,
 				`grep -oP "COMMIT \K[^;]+" | `,
 				`sed -E "s/([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}) (UTC|[\\+\\-][0-9]{2})/\1T\2\3/" | `,
 				`sed "s/UTC/Z/" | `,
 				"tail -n 1 | ",
 				`grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}(Z|[\+\-][0-9]{2})$"); `,
-				"if [ ! -z ${timestamp} ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi",
+				"if [ -n \"${timestamp}\" ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi; true; }",
 			}, ""),
 			"restore_command":        "/bin/true",
 			"track_commit_timestamp": "true",
@@ -224,13 +227,13 @@ func TestPostgreSQLParameters(t *testing.T) {
 			"archive_mode": "on",
 			"archive_command": strings.Join([]string{
 				`pgbackrest --stanza=db archive-push "%p" `,
-				`&& timestamp=$(pg_waldump -r Transaction "%p" | `,
+				`&& { timestamp=$(pg_waldump -r Transaction "%p" | `,
 				`grep -oP "COMMIT \K[^;]+" | `,
 				`sed -E "s/([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}) (UTC|[\\+\\-][0-9]{2})/\1T\2\3/" | `,
 				`sed "s/UTC/Z/" | `,
 				"tail -n 1 | ",
 				`grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}(Z|[\+\-][0-9]{2})$"); `,
-				"if [ ! -z ${timestamp} ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi",
+				"if [ -n \"${timestamp}\" ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi; true; }",
 			}, ""),
 			"restore_command":        `pgbackrest --stanza=db archive-get %f "%p" --repo=99`,
 			"track_commit_timestamp": "true",
@@ -245,13 +248,13 @@ func TestPostgreSQLParameters(t *testing.T) {
 			"archive_mode": "on",
 			"archive_command": strings.Join([]string{
 				`pgbackrest --stanza=db archive-push "%p" `,
-				`&& timestamp=$(pg_waldump -r Transaction "%p" | `,
+				`&& { timestamp=$(pg_waldump -r Transaction "%p" | `,
 				`grep -oP "COMMIT \K[^;]+" | `,
 				`sed -E "s/([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}) (UTC|[\\+\\-][0-9]{2})/\1T\2\3/" | `,
 				`sed "s/UTC/Z/" | `,
 				"tail -n 1 | ",
 				`grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}(Z|[\+\-][0-9]{2})$"); `,
-				"if [ ! -z ${timestamp} ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi",
+				"if [ -n \"${timestamp}\" ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi; true; }",
 			}, ""),
 			"restore_command":        `pgbackrest --stanza=db archive-get %f "%p"`,
 			"track_commit_timestamp": "true",
@@ -317,17 +320,57 @@ func TestPostgreSQLParameters(t *testing.T) {
 			"archive_mode": "on",
 			"archive_command": strings.Join([]string{
 				`pg_tde_archive_decrypt %f %p "pgbackrest --stanza=db archive-push %%p" `,
-				`&& timestamp=$(pg_tde_waldump -k $PGDATA/pg_tde -r Transaction "%p" | `,
+				`&& { timestamp=$(pg_tde_waldump -k $PGDATA/pg_tde -r Transaction "%p" | `,
 				`grep -oP "COMMIT \K[^;]+" | `,
 				`sed -E "s/([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}) (UTC|[\\+\\-][0-9]{2})/\1T\2\3/" | `,
 				`sed "s/UTC/Z/" | `,
 				"tail -n 1 | ",
 				`grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}(Z|[\+\-][0-9]{2})$"); `,
-				"if [ ! -z ${timestamp} ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi",
+				"if [ -n \"${timestamp}\" ]; then echo ${timestamp} > /pgdata/latest_commit_timestamp.txt; fi; true; }",
 			}, ""),
 			"restore_command": `/opt/crunchy/bin/restore-command-wrapper.sh ` +
 				`pg_tde_restore_encrypt %f %p "pgbackrest --stanza=db archive-get %%f \"%%p\""`,
 			"track_commit_timestamp": "true",
 		})
+	})
+}
+
+// A failed pgbackrest archive-push must make archive_command exit non-zero, so
+// PostgreSQL keeps the WAL segment and retries it instead of treating it as
+// archived and recycling it (percona/percona-postgresql-operator#1902). The
+// commit-timestamp step added for K8SPG-518 runs after the push and must not
+// mask its exit status.
+func TestArchiveCommandPropagatesPushFailure(t *testing.T) {
+	cluster := new(v1beta1.PostgresCluster)
+	cluster.Labels = map[string]string{"pgv2.percona.com/version": version.Version()}
+	cluster.Spec.Backups.TrackLatestRestorableTime = new(true)
+
+	parameters := new(postgres.Parameters)
+	PostgreSQL(cluster, parameters, true)
+	command := parameters.Mandatory.Value("archive_command")
+
+	// Stub the executables the command invokes so its exit status can be
+	// observed without a pgBackRest installation.
+	bin := t.TempDir()
+	for name, script := range map[string]string{
+		"pgbackrest": "#!/bin/sh\nexit ${PGBACKREST_EXIT:-0}\n",
+		"pg_waldump": "#!/bin/sh\necho 'COMMIT 2026-01-01 00:00:00.000000+00'\n",
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prependPath := bin + string(os.PathListSeparator) + os.Getenv("PATH")
+
+	t.Run("failed push exits non-zero", func(t *testing.T) {
+		t.Setenv("PGBACKREST_EXIT", "1")
+		t.Setenv("PATH", prependPath)
+		assert.ErrorContains(t, exec.Command("sh", "-c", command).Run(), "exit status 1")
+	})
+
+	t.Run("successful push exits zero", func(t *testing.T) {
+		t.Setenv("PGBACKREST_EXIT", "0")
+		t.Setenv("PATH", prependPath)
+		assert.NilError(t, exec.Command("sh", "-c", command).Run())
 	})
 }
