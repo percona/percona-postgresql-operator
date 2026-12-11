@@ -12,5 +12,4 @@ e2e-tests/release_versions
 .e2eignore
 AGENTS.md
 **/AGENTS.md
-CLAUDE.md
-**/CLAUDE.md
+
