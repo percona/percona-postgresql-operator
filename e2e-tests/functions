@@ -8,6 +8,59 @@ CHAOS_MESH_VER="2.5.1"
 test_name=$(basename "$(pwd)")
 source "${ROOT_REPO}/e2e-tests/vars.sh"
 
+# kubectl retries a call when the Kubernetes API server cannot be reached, for example
+# while GKE resizes the control plane of a zonal cluster (the API is down for a few
+# minutes). Only errors raised before the request reaches the API server are retried,
+# so a request is never sent twice. Any other error is returned at once, as before.
+# KUBECTL_API_RETRIES (default 18) and KUBECTL_API_RETRY_DELAY (default 10 s) tune it.
+
+function kubectl() {
+	# Keep the trace of the caller's line only: the retry loop would add noise to every call.
+	{
+		local shell_flags=$-
+		set +x
+	} 2>/dev/null
+
+	local stdin_file='' err_file arg attempt=1 rc
+	local retries=${KUBECTL_API_RETRIES:-18} delay=${KUBECTL_API_RETRY_DELAY:-10}
+	local unreachable='The connection to the server .* was refused|dial tcp [^ ]+: connect: connection refused|Unable to connect to the server: dial tcp|TLS handshake timeout'
+	# A retry must send the same input again: keep stdin when the call reads it and it is
+	# not a terminal (an interactive session is not retried).
+	[[ -t 0 ]] || for arg in "$@"; do
+		case "${arg}" in
+			- | --filename=- | -f- | -i | -it | -ti | --stdin | --stdin=true)
+				stdin_file=$(mktemp)
+				cat >"${stdin_file}"
+				break
+				;;
+		esac
+	done
+	err_file=$(mktemp)
+
+	while true; do
+		rc=0
+		if [[ -n ${stdin_file} ]]; then
+			command kubectl "$@" <"${stdin_file}" 2>"${err_file}" || rc=$?
+		else
+			command kubectl "$@" 2>"${err_file}" || rc=$?
+		fi
+		cat "${err_file}" >&2
+		if [[ ${rc} -eq 0 || ${attempt} -ge ${retries} ]] \
+			|| ! grep -qE "${unreachable}" "${err_file}"; then
+			break
+		fi
+		echo "kubectl: the API server is not reachable, retry ${attempt}/${retries} in ${delay}s" >&2
+		sleep "${delay}"
+		((attempt += 1))
+	done
+
+	rm -f "${err_file}" ${stdin_file:+"${stdin_file}"}
+	{
+		[[ ${shell_flags} == *x* ]] && set -x
+		return "${rc}"
+	} 2>/dev/null
+}
+
 function init_temp_dir() {
 	rm -rf "$TEMP_DIR"
 	mkdir -p "$TEMP_DIR"
@@ -349,7 +402,10 @@ function wait_for_ready_containers() {
 # Helm leaves the Crunchy CRDs behind. While they exist, the short name "postgrescluster" can resolve
 # to the Crunchy kind, and later tests on the same cluster fail to find their own objects.
 function delete_crunchy_crds() {
-	kubectl get crd -o name | grep '\.postgres-operator\.crunchydata\.com$' | xargs -r kubectl delete --ignore-not-found || true
+	local crd
+	kubectl get crd -o name | grep '\.postgres-operator\.crunchydata\.com$' | while IFS= read -r crd; do
+		kubectl delete --ignore-not-found "${crd}" || true
+	done || true
 }
 
 function destroy_operator() {
@@ -1900,10 +1956,16 @@ function destroy_cert_manager() {
 	fi
 
 	helm uninstall cert-manager -n cert-manager >/dev/null 2>&1 || :
-	kubectl get crd -o name | grep 'cert-manager.io' | xargs -r kubectl delete 2>&1 || :
-	kubectl get mutatingwebhookconfiguration -o name | grep 'cert-manager' | xargs kubectl delete >/dev/null 2>&1 || :
-	kubectl get validatingwebhookconfiguration -o name | grep 'cert-manager' | xargs kubectl delete >/dev/null 2>&1 || :
-	kubectl get clusterrole,clusterrolebinding -o name | grep 'cert-manager' | xargs -r kubectl delete 2>&1 || :
+	local object
+	kubectl get crd -o name | grep 'cert-manager.io' | while IFS= read -r object; do
+		kubectl delete "${object}" 2>&1 || :
+	done || :
+	kubectl get mutatingwebhookconfiguration,validatingwebhookconfiguration -o name | grep 'cert-manager' | while IFS= read -r object; do
+		kubectl delete "${object}" >/dev/null 2>&1 || :
+	done || :
+	kubectl get clusterrole,clusterrolebinding -o name | grep 'cert-manager' | while IFS= read -r object; do
+		kubectl delete "${object}" 2>&1 || :
+	done || :
 	kubectl delete namespace cert-manager --grace-period=0 --force=true --ignore-not-found >/dev/null 2>&1 || :
 }
 

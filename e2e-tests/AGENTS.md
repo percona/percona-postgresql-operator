@@ -15,6 +15,10 @@ directory of numbered steps, and the steps call bash helpers.
   `run_psql`, `wait_pg_condition`, `check_logs_for_errors`, ...) and sources
   `vars.sh`, which sets images, `PG_VER` (default `18`) and detects the
   platform.
+- `functions` also wraps `kubectl`: a call that cannot reach the API server
+  (for example while GKE resizes the control plane) is retried for up to
+  3 minutes; any other error fails at once. `xargs kubectl` and
+  `command kubectl` bypass the wrapper, so loop over the objects instead.
 - `get_cr [cr-name]` renders the cluster CR from `deploy/cr.yaml`, merged
   with `tests/<test>/conf/<cr-name>.yaml` when it exists (`cr-name` defaults
   to the test name; `<cr-name>-<platform>.yaml` wins on that platform). It
