@@ -8,6 +8,59 @@ CHAOS_MESH_VER="2.5.1"
 test_name=$(basename "$(pwd)")
 source "${ROOT_REPO}/e2e-tests/vars.sh"
 
+# kubectl retries a call when the Kubernetes API server cannot be reached, for example
+# while GKE resizes the control plane of a zonal cluster (the API is down for a few
+# minutes). Only errors raised before the request reaches the API server are retried,
+# so a request is never sent twice. Any other error is returned at once, as before.
+KUBECTL_API_RETRIES=${KUBECTL_API_RETRIES:-18}
+KUBECTL_API_RETRY_DELAY=${KUBECTL_API_RETRY_DELAY:-10}
+KUBECTL_API_UNREACHABLE='The connection to the server .* was refused|dial tcp [^ ]+: connect: connection refused|Unable to connect to the server: dial tcp|TLS handshake timeout'
+
+function kubectl() {
+	# Keep the trace of the caller's line only: the retry loop would add noise to every call.
+	{
+		local shell_flags=$-
+		set +x
+	} 2>/dev/null
+
+	local stdin_file='' err_file arg attempt=1 rc
+	# A retry must send the same input again: keep stdin when the call reads it and it is
+	# not a terminal (an interactive session is not retried).
+	[[ -t 0 ]] || for arg in "$@"; do
+		case "${arg}" in
+			- | --filename=- | -f- | -i | -it | -ti | --stdin | --stdin=true)
+				stdin_file=$(mktemp)
+				cat >"${stdin_file}"
+				break
+				;;
+		esac
+	done
+	err_file=$(mktemp)
+
+	while true; do
+		rc=0
+		if [[ -n ${stdin_file} ]]; then
+			command kubectl "$@" <"${stdin_file}" 2>"${err_file}" || rc=$?
+		else
+			command kubectl "$@" 2>"${err_file}" || rc=$?
+		fi
+		cat "${err_file}" >&2
+		if [[ ${rc} -eq 0 || ${attempt} -ge ${KUBECTL_API_RETRIES} ]] \
+			|| ! grep -qE "${KUBECTL_API_UNREACHABLE}" "${err_file}"; then
+			break
+		fi
+		echo "kubectl: the API server is not reachable, retry ${attempt}/${KUBECTL_API_RETRIES} in ${KUBECTL_API_RETRY_DELAY}s" >&2
+		sleep "${KUBECTL_API_RETRY_DELAY}"
+		((attempt += 1))
+	done
+
+	rm -f "${err_file}" ${stdin_file:+"${stdin_file}"}
+	{
+		[[ ${shell_flags} == *x* ]] && set -x
+		return "${rc}"
+	} 2>/dev/null
+}
+
 function init_temp_dir() {
 	rm -rf "$TEMP_DIR"
 	mkdir -p "$TEMP_DIR"
