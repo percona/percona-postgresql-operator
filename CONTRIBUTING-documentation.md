@@ -76,7 +76,7 @@ These rules apply to everyone who writes the docs: the docs team, developers, co
 
 ### Start a new page from the template
 
-Copy [`docs/assets/templates/page-template.md`](docs/assets/templates/page-template.md) to `docs/content/<page-name>.md` and follow the comments in it. Use lowercase words joined by hyphens for the file name. Add the page to the `nav` in `docs/mkdocs-base.yml`, under the section that matches its journey stage.
+Copy [`docs/templates/page-template.md`](docs/templates/page-template.md) to `docs/content/<page-name>.md` and follow the comments in it. Use lowercase words joined by hyphens for the file name. Add the page to the `nav` in `docs/mkdocs-base.yml`, under the section that matches its journey stage.
 
 Keep each page one type:
 
@@ -90,7 +90,7 @@ Keep each page one type:
 A page has these sections, in this order:
 
 1. **Frontmatter:** `title`, `description` and `keywords`.
-2. **Introduction:** what the page covers and when the reader needs it, in two or three sentences.
+2. **Introduction:** what the page covers and when the reader needs it, in two or three sentences. A how-to page can follow it with an optional **How it works** section: what the Operator does, what the reader does and what changes in the cluster, in two to four sentences, with a link to the explanation page for the full concept.
 3. **Before you start:** every prerequisite, with a reason and a link.
 4. **Main content:** numbered steps for a task, tables for reference content.
 5. **Verify:** a command and the expected output that confirm success.
@@ -234,7 +234,7 @@ The `docs` directory contains:
 - `content/`: the documentation pages
   - `assets/`: images, reusable code snippets and text fragments, and the PDF cover template
   - `css/`, `js/`, `fonts/`: styles, scripts and fonts
-- `assets/templates/page-template.md`: the template for new pages. It is outside `content/`, so it isn't published
+- `templates/page-template.md`: the template for new pages. It is outside `content/`, so it isn't published
 - `mkdocs-base.yml`: the base configuration, including the navigation
 - `mkdocs.yml`: the configuration for the Material theme build
 - `variables.yml`: versions and other values reused across pages

@@ -110,12 +110,11 @@ Protect the reader's path:
 
 ## Step 4. Write the page
 
-Follow [Write the documentation](../CONTRIBUTING-documentation.md#write-the-documentation). It holds the rules for everyone who writes the docs: page types and structure, frontmatter, self-contained pages, links with context, troubleshooting entries, writing style and repository conventions. Start a new page from the template [`docs/assets/templates/page-template.md`](assets/templates/page-template.md).
+Follow [Write the documentation](../CONTRIBUTING-documentation.md#write-the-documentation). It holds the rules for everyone who writes the docs: page types and structure, frontmatter, self-contained pages, links with context, troubleshooting entries, writing style and repository conventions. Start a new page from the template [`docs/templates/page-template.md`](templates/page-template.md).
 
 On top of those rules:
 
 - On an existing page, add only the parts the change needs and keep the page's structure.
-- Add frontmatter only to new pages. Leave existing pages without frontmatter as they are: the docs team adds it to all pages at once.
 - You have context the reader doesn't: the diff, the ticket, the pages you read. Check that none of it is missing from the page: every prerequisite, full option paths, complete examples.
 - Once `debug.md` has a symptom index, add a row for each new troubleshooting entry: what the reader sees, where they see it, and a link to the entry. K8SPG-1242 adds the index.
 
@@ -147,7 +146,8 @@ Test: if a reader can't act on a sentence or doesn't need it to decide something
 
 End with a summary for the developer and the docs reviewer. Add it to the pull request description under a **Documentation** heading:
 
-- **Personas and journey stage** the change serves
+- **Page type, personas and journey stage** of each new or changed page
+- **Next step:** the page each new page sends the reader to next
 - **Behavior change:** what worked differently before, and what existing users must do on upgrade
 - **Files changed,** and for each, what changed and why
 - **Pages checked and left unchanged,** with the reason
