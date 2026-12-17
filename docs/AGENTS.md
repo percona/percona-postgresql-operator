@@ -1,4 +1,4 @@
-<!-- Last verified: 2026-12-14 -->
+<!-- Last verified: 2026-12-17 -->
 # Documentation: notes for coding agents
 
 Read the root [`AGENTS.md`](../AGENTS.md) first. These rules cover `docs/`: how to document a code change so the docs team can review and publish it with few edits. Human contributors follow [`CONTRIBUTING-documentation.md`](../CONTRIBUTING-documentation.md).
@@ -66,28 +66,9 @@ Name the personas the change serves. Most changes serve one or two.
 | App developer | How do I connect? Which endpoint, user and TLS settings? | Connection details, Services and ports, credentials, short copy-paste examples |
 | Evaluator | Is this production-ready? What are the limits? | What the feature does, its limitations, supported versions |
 
-### Journey stage
+### Page type and journey stage
 
-Every page belongs to one stage. It matches the top-level navigation in `docs/mkdocs-base.yml`:
-
-| Stage | Navigation section |
-|---|---|
-| Evaluate, understand | Understand the Operator |
-| Get started | Quickstart guide, Installation |
-| Configure | Configuration |
-| Operate | Management, How-to |
-| Upgrade | Upgrade |
-| Troubleshoot | Troubleshooting |
-| Look up | Reference |
-
-### Page type
-
-Keep each page one type:
-
-- **How-to:** steps to complete one task. Most changes land here.
-- **Explanation:** how something works and why. Use it when a reader needs a concept before the task makes sense.
-- **Reference:** options, defaults and statuses, in tables, such as `operator.md` and `cr-statuses.md`.
-- **Tutorial:** a guided first experience. Don't create new tutorials without the docs team.
+Pick the page type and the journey stage for every page you change, as [Choose the page type and journey stage](../CONTRIBUTING-documentation.md#choose-the-page-type-and-journey-stage) describes. Most changes land on how-to pages. Don't create a tutorial without the docs team.
 
 ## Step 3. Find what already exists
 

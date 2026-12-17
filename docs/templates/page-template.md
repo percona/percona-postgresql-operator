@@ -47,13 +47,25 @@ Rules that keep the reader's journey and mental model intact:
 2. When they need it, or why it matters.
 3. Optional: what they get at the end. -->
 
-<!-- HOW IT WORKS. Optional, for how-to pages that need the mental model.
+<!-- WHY USE. Optional, for a new feature. What the reader gains and when the feature is the right choice. -->
+
+## Why use <feature>
+
+<What you gain.> <When this feature is the right choice, and when another option fits better.>
+
+<!-- HOW IT WORKS. Optional, for a new feature or a how-to page that needs the mental model.
 Two to four sentences: what the Operator does for the reader, what the reader does, and what changes in the cluster.
 For the full concept, link to the explanation page instead of explaining it again. -->
 
 ## How <feature> works
 
 <What the Operator does and what you do.> <What changes in the cluster, for example which Pods restart.> For how <feature> fits into the Operator, see [<Concept page title>](<concept-page>.md).
+
+<!-- LIMITATIONS. Optional, for a new feature. Unsupported setups, things that stay manual, known restrictions. -->
+
+## Limitations
+
+* <Limitation.>
 
 <!-- BEFORE YOU START. Every prerequisite, each with a reason and a contextual link.
 Typical: Operator version, a running cluster, storage, permissions, a feature that must be set up first. -->
@@ -121,11 +133,11 @@ kubectl get <resource> -n <namespace>
 Failures that happen later, during operation, go to the area's troubleshooting page.
 Failures shared by several features go to the shared page in the Troubleshooting section.
 More than three or four entries here: move them to the area page and link to it.
-One H3 per symptom, with a stable anchor, as a decision tree:
+One H3 per symptom, with a stable anchor, as a decision tree. One symptom gets one entry, even with several causes:
 Symptom: what the reader sees, such as an error message or a Pod state.
-Cause: why it happens.
 Recovers by itself and Risk to data: for failures during operation. For connection failures, use "Which side to fix" instead.
-Fix: numbered steps, with links to how-to pages.
+One cause: Cause, then Fix with numbered steps.
+Several causes: "Find the cause" with a check, then one branch per cause with its own fix. The second entry shows this form.
 Once debug.md has a symptom index, add a row for each entry there. -->
 
 ## Troubleshooting
@@ -134,23 +146,49 @@ Once debug.md has a symptom index, add a row for each entry there. -->
 
 **Symptom:** <What the reader sees.>
 
-**Cause:** <Why it happens.>
-
 **Recovers by itself:** <Yes, and when, or No.>
 
 **Risk to data:** <None, or what can be lost or stop working, and how soon.>
+
+**Cause:** <Why it happens.>
 
 **Fix:**
 
 1. <Step.>
 2. <Step.> See [<Page title>](<page>.md) to <what the reader does there>.
 
+### <Symptom with several causes, for example "Restore stays in the Running state"> {#<stable-anchor>}
+
+**Symptom:** <What the reader sees.>
+
+**Recovers by itself:** <Yes, and when, or No.>
+
+**Risk to data:** <None, or what can be lost or stop working, and how soon.>
+
+**Find the cause:** run the following command:
+
+```bash
+kubectl <command> -n <namespace>
+```
+
+* If the output shows `<X>`, the cause is <Y>. Fix:
+
+    1. <Step.>
+    2. <Step.>
+
+* If the output shows `<Z>`, the cause is <W>. Fix:
+
+    1. <Step.> See [<Page title>](<page>.md) to <what the reader does there>.
+
 For other issues, see [Troubleshooting](debug.md).
 
-<!-- NEXT STEPS. Exactly one link: the logical next task in the reader's journey, as a button.
-A page without a logical next step has no "Next steps" section, only "See also". -->
+<!-- NEXT STEPS. Optional. First decide whether it applies: do most readers who finish this page need another task to reach their goal?
+If not, for example because the feature now works and nothing else must be set up, delete this section and keep only "See also".
+If yes: one sentence of context, then exactly one link to that task, as a button. -->
 
 ## Next steps
+
+Now that <what the reader has achieved>, <what to do next and why>:
 
 [<Next task title>](<next-page>.md){.md-button}
 
@@ -168,12 +206,14 @@ SECTIONS BY PAGE TYPE
 |------------------|----------|--------------------|------------------------------|----------|
 | Frontmatter      | Yes      | Yes                | Yes                          | Yes      |
 | Introduction     | Yes      | Yes                | Yes                          | Yes      |
+| Why use          | Optional, for a new feature | No  | Optional                     | No       |
 | How it works     | Optional | No                 | Is the page: concept sections, with a diagram when it helps | Optional |
+| Limitations      | Optional, for a new feature | Optional | Optional              | No       |
 | Before you start | Yes      | Only if needed     | No                           | Yes      |
 | Main content     | Steps    | Tables of options, defaults or statuses | Concept sections   | Numbered parts |
 | Verify           | Yes      | No                 | No                           | Yes      |
 | Troubleshooting  | If task-specific failures exist | No | No                  | If needed |
-| Next steps       | Yes      | Only if there's a logical next task | Yes: the task that uses the concept | Yes |
+| Next steps       | Only if most readers need a next task | Only if most readers need a next task | Yes: the task that uses the concept | Yes |
 | See also         | Optional | Optional           | Optional                     | Optional |
 
 Release notes don't use this template.

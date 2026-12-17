@@ -76,7 +76,9 @@ These rules apply to everyone who writes the docs: the docs team, developers, co
 
 ### Start a new page from the template
 
-Copy [`docs/templates/page-template.md`](docs/templates/page-template.md) to `docs/content/<page-name>.md` and follow the comments in it. Use lowercase words joined by hyphens for the file name. Add the page to the `nav` in `docs/mkdocs-base.yml`, under the section that matches its journey stage.
+Copy [`docs/templates/page-template.md`](docs/templates/page-template.md) to `docs/content/<page-name>.md` and follow the comments in it. Use lowercase words joined by hyphens for the file name. Add the page to the `nav` in `docs/mkdocs-base.yml`, under the section that matches its [journey stage](#choose-the-page-type-and-journey-stage).
+
+### Choose the page type and journey stage
 
 Keep each page one type:
 
@@ -85,21 +87,41 @@ Keep each page one type:
 - **Reference:** options, defaults and statuses in tables, such as `operator.md` and `cr-statuses.md`.
 - **Tutorial:** a guided first experience. Talk to the docs team before you add one.
 
+Every page also belongs to one journey stage, the point in the reader's work where they need it. The stages match the top-level sections of the `nav` in `docs/mkdocs-base.yml`:
+
+| Journey stage | Navigation section |
+|---|---|
+| Evaluate, understand | Understand the Operator |
+| Get started | Quickstart guide, Installation |
+| Configure | Configuration |
+| Operate | Management, How-to |
+| Upgrade | Upgrade |
+| Troubleshoot | Troubleshooting |
+| Look up | Reference |
+
 ### Follow the page structure
 
 A page has these sections, in this order:
 
 1. **Frontmatter:** `title`, `description` and `keywords`.
-2. **Introduction:** what the page covers and when the reader needs it, in two or three sentences. A how-to page can follow it with an optional **How it works** section: what the Operator does, what the reader does and what changes in the cluster, in two to four sentences, with a link to the explanation page for the full concept.
+2. **Introduction:** what the page covers and when the reader needs it, in two or three sentences. For a new feature, follow it with the optional feature sections: **Why use …**, **How … works** and **Limitations**.
 3. **Before you start:** every prerequisite, with a reason and a link.
 4. **Main content:** numbered steps for a task, tables for reference content.
 5. **Verify:** a command and the expected output that confirm success.
 6. **Troubleshooting:** failures specific to this task, as decision-tree entries.
-7. **Next steps:** one link to the logical next task, as a button. Other useful links go under **See also**.
+7. **Next steps:** only when most readers of the page have a clear next task. Write one sentence that says what the reader has achieved and why the next task comes next, then one link to that task, as a button. Other useful links go under **See also**.
 
 Reference and explanation pages skip the sections that don't apply, such as Verify. The template lists which sections each page type uses.
 
-For a new feature, describe it right after the introduction, in short sections such as "Why use…" and "How … works". Describe how it works at the level the reader needs to use the feature and predict its behavior. If the description serves several task pages or grows long, make it an explanation page and link to it.
+Before you add Next steps, ask whether most readers who finish the page need to do something else to reach their goal. After a setup task, the reader is often done: the feature works, and there's nothing they must configure or check next. Then leave out Next steps and put related pages under See also. Add Next steps only when the next task is part of the same goal, such as scheduling backups after you configure the backup storage, or connecting to the cluster after you install it.
+
+The optional feature sections describe a new feature right after the introduction:
+
+- **Why use …:** what the reader gains and when the feature is the right choice.
+- **How … works:** what the Operator does, what the reader does and what changes in the cluster, at the level the reader needs to use the feature and predict its behavior.
+- **Limitations:** unsupported setups, things that stay manual, and known restrictions.
+
+If these sections serve several task pages or grow long, make them an explanation page and link to it.
 
 ### Add frontmatter
 
@@ -114,8 +136,8 @@ keywords: [backup, schedule, pgbackrest, s3, gcs, azure]
 ```
 
 - `title`: the same text as the H1 heading.
-- `description`: one sentence about what the reader can do on the page, under 160 characters. Search engines and the site search show it as the page summary.
-- `keywords`: 3 to 7 terms that users search for.
+- `description`: one sentence about what the reader can do on the page, under 160 characters. It becomes the page's HTML meta description, which search engines and link previews show as the page summary. Without it, the build takes the first paragraph of the page instead. The site search doesn't use it.
+- `keywords`: 3 to 7 terms that users search for. Nothing reads them yet: the docs team plans to add them to the page as a `keywords` meta tag for external search engines and other tools that index the docs.
 
 The frontmatter must be the first thing in the file. Existing pages get frontmatter in one dedicated change, so don't add it to an existing page you edit for another reason.
 
@@ -149,18 +171,18 @@ Readers usually arrive at troubleshooting with a symptom, often long after setup
 | Shared by several features: storage, images, TLS, permissions, connections, installation | The shared troubleshooting page for it in the Troubleshooting section |
 | A task page would get more than three or four entries | The area page. Keep a link to it on the task page |
 
-Write each failure as a decision tree from symptom to fix:
+Write one entry per symptom, as a decision tree from the symptom to the fix. When the symptom has one cause, write the cause and the fix:
 
 ```markdown
 ### <Short description of the symptom, for example "Backup Pod stays Pending"> {#<stable-anchor>}
 
 **Symptom:** <What the reader sees: an error message, a Pod state, a status.>
 
-**Cause:** <Why it happens.>
-
 **Recovers by itself:** <Yes, and when, or No.>
 
 **Risk to data:** <None, or what can be lost or stop working, and how soon.>
+
+**Cause:** <Why it happens.>
 
 **Fix:**
 
@@ -168,11 +190,27 @@ Write each failure as a decision tree from symptom to fix:
 2. <Step.> See [<Page title>](<page>.md) to <what the reader does there>.
 ```
 
+When the symptom has several causes, give a check that tells them apart, then one branch per cause:
+
+```markdown
+**Find the cause:** run `<command>`.
+
+* If the output shows `<X>`, the cause is <Y>. Fix:
+
+    1. <Step.>
+    2. <Step.>
+
+* If the output shows `<Z>`, the cause is <W>. Fix:
+
+    1. <Step.>
+```
+
 - Use the symptom as the heading, so readers scanning for their error find it.
 - Give every entry a stable anchor. Other pages and alert runbooks link to it, so don't change it later.
 - Copy error messages and states exactly as the Operator or Kubernetes shows them.
 - Keep "Recovers by itself" and "Risk to data" for failures during operation. For connection failures, replace them with "Which side to fix": the client or the cluster.
-- If one symptom has several causes, write one entry per cause, each with its own fix.
+- Give one symptom one entry, even when it has several causes. Readers can't tell near-identical headings apart, but they can run a check.
+- If the risk or the recovery differs between causes, say so in the branch.
 - End each troubleshooting section with "For other issues, see [Troubleshooting](debug.md)."
 
 ### Follow the writing style
