@@ -1,4 +1,4 @@
-<!-- Last verified: 2026-12-11 -->
+<!-- Last verified: 2026-12-17 -->
 # Documentation: notes for coding agents
 
 Read the root [`AGENTS.md`](../AGENTS.md) first. These rules cover `docs/`: how to document a code change so the docs team can review and publish it with few edits. Human contributors follow [`CONTRIBUTING-documentation.md`](../CONTRIBUTING-documentation.md).
@@ -66,28 +66,9 @@ Name the personas the change serves. Most changes serve one or two.
 | App developer | How do I connect? Which endpoint, user and TLS settings? | Connection details, Services and ports, credentials, short copy-paste examples |
 | Evaluator | Is this production-ready? What are the limits? | What the feature does, its limitations, supported versions |
 
-### Journey stage
+### Page type and journey stage
 
-Every page belongs to one stage. It matches the top-level navigation in `docs/mkdocs-base.yml`:
-
-| Stage | Navigation section |
-|---|---|
-| Evaluate, understand | Understand the Operator |
-| Get started | Quickstart guide, Installation |
-| Configure | Configuration |
-| Operate | Management, How-to |
-| Upgrade | Upgrade |
-| Troubleshoot | Troubleshooting |
-| Look up | Reference |
-
-### Page type
-
-Keep each page one type:
-
-- **How-to:** steps to complete one task. Most changes land here.
-- **Explanation:** how something works and why. Use it when a reader needs a concept before the task makes sense.
-- **Reference:** options, defaults and statuses, in tables, such as `operator.md` and `cr-statuses.md`.
-- **Tutorial:** a guided first experience. Don't create new tutorials without the docs team.
+Pick the page type and the journey stage for every page you change, as [Choose the page type and journey stage](../CONTRIBUTING-documentation.md#choose-the-page-type-and-journey-stage) describes. Most changes land on how-to pages. Don't create a tutorial without the docs team.
 
 ## Step 3. Find what already exists
 
@@ -110,87 +91,13 @@ Protect the reader's path:
 
 ## Step 4. Write the page
 
-### Page structure
+Follow [Write the documentation](../CONTRIBUTING-documentation.md#write-the-documentation). It holds the rules for everyone who writes the docs: page types and structure, frontmatter, self-contained pages, links with context, troubleshooting entries, writing style and repository conventions. Start a new page from the template [`docs/templates/page-template.md`](templates/page-template.md).
 
-New pages follow this order. On an existing page, add only the parts the change needs and keep the page's structure.
+On top of those rules:
 
-1. **Frontmatter:** `title`, `description` and `keywords`. See the example after this list.
-2. **Title:** one H1, imperative and task-focused, such as "Configure scheduled backups".
-3. **Introduction:** what the page covers and when the reader needs it, in two or three sentences.
-4. **Before you start:** prerequisites, with a link and a reason for each, such as Operator version, storage, permissions or another configured feature.
-5. **Steps or reference content:** numbered steps for tasks, tables for options.
-6. **Verify:** a command and the expected output that confirms success.
-7. **Troubleshooting:** only failures specific to this task, as symptom, cause and fix entries. See "Write troubleshooting entries".
-8. **Next steps:** one link to the logical next task, as a button. Other useful links go under "See also".
-
-Reference and explanation pages skip the sections that don't apply, such as Verify.
-
-For a new feature, put the feature description right after the introduction, in short sections such as "Why use…" and "How … works". Keep "how it works" at the level the reader needs to use the feature and predict its behavior. If the description serves several task pages or grows long, make it an explanation page and link to it from the task pages.
-
-Frontmatter example:
-
-```yaml
----
-title: Configure scheduled backups
-description: Set up scheduled PostgreSQL backups with pgBackRest to S3, Google Cloud Storage or Azure Blob Storage.
-keywords: [backup, schedule, pgbackrest, s3, gcs, azure]
----
-```
-
-- `description`: one sentence about what the reader can do, under 160 characters. It's the search result snippet.
-- `keywords`: 3 to 7 terms that users search for.
-- Add frontmatter only to new pages. Leave existing pages without frontmatter as they are: the docs team adds it to all pages at once.
-
-### Make the page self-contained
-
-Readers land on the page directly, from search or an AI assistant. They haven't read the previous page and don't know the PR. You have context they don't: the diff, the ticket, the pages you read. Don't let it leak onto the page as gaps.
-
-- List every prerequisite in "Before you start": Operator version, running cluster, storage, permissions, any feature that must be set up first. Give each a reason and a link to the page that sets it up.
-- Name options by their full path, such as `spec.backups.pgbackrest.repos`, not "the repos section". Say what each placeholder stands for.
-- Give complete examples that work after the reader fills in the placeholders. Don't rely on an example from another page.
-- State versions explicitly: "Starting with version 3.2.0", not "now" or "in this release".
-- Don't write "as described earlier" or "the previous step" about another page.
-- Explain a term the first time you use it, or link to the page that explains it.
-
-Self-contained doesn't mean repeating everything. When a concept or procedure is explained on another page, summarize it in one sentence and link there with context.
-
-### Write troubleshooting entries
-
-Readers usually arrive at troubleshooting with a symptom, often long after setup. Put each entry where they look for it, and only in one place:
-
-| Failure | Where the entry goes |
-|---|---|
-| Happens while doing the task on this page, caused by its settings | The Troubleshooting section of this page |
-| Happens later, during operation, in one area such as backups or restore | The troubleshooting page for that area, such as `debug-restore.md` |
-| Shared by several features: storage, images, TLS, permissions, connections, installation | The shared troubleshooting page for it in the Troubleshooting section |
-| A task page would get more than three or four entries | The area page. Keep a link to it on the task page |
-
-Write each failure as its own entry:
-
-```markdown
-### <Short description of the symptom, for example "Backup Pod stays Pending"> {#<stable-anchor>}
-
-**Symptom:** <What the reader sees: an error message, a Pod state, a status.>
-
-**Cause:** <Why it happens.>
-
-**Recovers by itself:** <Yes, and when, or No.>
-
-**Risk to data:** <None, or what can be lost or stop working, and how soon.>
-
-**Fix:**
-
-1. <Step.>
-2. <Step.> See [<Page title>](<page>.md) to <what the reader does there>.
-```
-
-- Use the symptom as the heading, so readers scanning for their error find it.
-- Give every entry a stable anchor. Other pages and alert runbooks link to it, so don't change it later.
-- Copy error messages and states exactly as the Operator or Kubernetes shows them.
-- Keep "Recovers by itself" and "Risk to data" for failures during operation. For connection failures, replace them with "Which side to fix": the client or the cluster.
-- If one symptom has several causes, write one entry per cause, each with its own fix.
-- End each troubleshooting section with a link to the central troubleshooting page: "For other issues, see [Troubleshooting](debug.md)."
-- Once `debug.md` has a symptom index, add a row for each new entry: what the reader sees, where they see it, and a link to the entry. K8SPG-1242 adds the index.
+- On an existing page, add only the parts the change needs and keep the page's structure.
+- You have context the reader doesn't: the diff, the ticket, the pages you read. Check that none of it is missing from the page: every prerequisite, full option paths, complete examples.
+- Once `debug.md` has a symptom index, add a row for each new troubleshooting entry: what the reader sees, where they see it, and a link to the entry. K8SPG-1242 adds the index.
 
 ### How much detail
 
@@ -209,33 +116,6 @@ Leave out:
 
 Test: if a reader can't act on a sentence or doesn't need it to decide something, remove it.
 
-### Writing style
-
-Percona style first, then the Google developer documentation style guide.
-
-- Address the reader as "you". Use the imperative for steps: "Apply the Custom Resource."
-- Use present tense and active voice.
-- Call this Operator "the Operator", not "it" or "PGO". Use "PGO" only for the Crunchy Data operator, and keep it in names that contain it, such as environment variables.
-- Keep sentences short: one idea per sentence. Put the key point first in headings and paragraphs.
-- Avoid parentheses. Reword the content as two or more sentences instead.
-- Use plain words. Explain a term the first time you use it. Spell out abbreviations on first use.
-- Don't call anything easy, simple or seamless. No marketing words.
-- Don't use em dashes. Instead of "above" and "below", write "the following" or link to the section.
-- Write "enable", not "allow". Write "Starting with version X.Y.Z" for version notes.
-- Use sentence case for headings, with no trailing period.
-- Introduce every list with a sentence ending in a colon. Keep lists to two to seven items with parallel grammar.
-- Use prose or a table for the same content, never both.
-- Write every link so it says what the reader finds and why: "See [Configure TLS](TLS.md) to set up certificates before you enable client authentication", not "See TLS".
-
-### Repository conventions
-
-- Versions: use variables from `docs/variables.yml`, such as `{{ release }}` and `{{ postgresrecommended }}`. Don't hard-code versions that change with releases.
-- Admonitions: `!!! note`, `!!! warning` for data loss or downtime, `!!! important` for something the reader must not miss. Use them sparingly.
-- New in a release: `!!! admonition "Version added: [X.Y.Z](ReleaseNotes/Kubernetes-Operator-for-PostgreSQL-RNX.Y.Z.md)"`.
-- Text reused on several pages: a snippet in `docs/content/assets/fragments/`, included with `--8<-- "file.txt"`.
-- External links end with `:octicons-link-external-16:`.
-- A new page needs an entry in the `nav` of `docs/mkdocs-base.yml` under the matching section.
-
 ## Step 5. Check accuracy
 
 - Base every option name, default, value and error message on the code in this PR. Copy them exactly.
@@ -247,7 +127,8 @@ Percona style first, then the Google developer documentation style guide.
 
 End with a summary for the developer and the docs reviewer. Add it to the pull request description under a **Documentation** heading:
 
-- **Personas and journey stage** the change serves
+- **Page type, personas and journey stage** of each new or changed page
+- **Next step:** the page each new page sends the reader to next
 - **Behavior change:** what worked differently before, and what existing users must do on upgrade
 - **Files changed,** and for each, what changed and why
 - **Pages checked and left unchanged,** with the reason
