@@ -403,6 +403,9 @@ function wait_for_ready_containers() {
 
 # Helm leaves the Crunchy CRDs behind. While they exist, the short name "postgrescluster" can resolve
 # to the Crunchy kind, and later tests on the same cluster fail to find their own objects.
+# Deleting a CRD deletes its objects in every namespace, so call it only from a test that runs
+# alone on its cluster (the migration-from-crunchy-* tests install the Crunchy operator and its
+# cluster-wide CRDs, so they never share a cluster).
 function delete_crunchy_crds() {
 	local crd
 	kubectl get crd -o name | grep '\.postgres-operator\.crunchydata\.com$' | while IFS= read -r crd; do
