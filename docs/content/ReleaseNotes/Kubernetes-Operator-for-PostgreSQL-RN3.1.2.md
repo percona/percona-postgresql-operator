@@ -4,6 +4,12 @@
 
 This release includes fixes for security vulnerabilities and updated images for Percona Distribution for PostgreSQL.
 
+## Changelog
+
+### Bug Fixes
+
+* [K8SPG-1276](https://perconadev.atlassian.net/browse/K8SPG-1276) - Fixed write-ahead log (WAL) archiving so PostgreSQL retries a failed pgBackRest archive push instead of dropping the WAL segment. With `spec.backups.trackLatestRestorableTime` enabled, a failed push used to exit successfully, which removed the segment from the archive and blocked point-in-time recovery across that gap. (Thank you Andre Hilsendeger for reporting this issue)
+
 ## Supported software
 
 This Operator version is developed and tested with Percona Distribution for PostgreSQL and PostgreSQL Community.
