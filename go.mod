@@ -1,6 +1,6 @@
 module github.com/percona/percona-postgresql-operator/v3
 
-go 1.26.0
+go 1.26.12
 
 require (
 	github.com/Percona-Lab/percona-version-service v0.0.0-20230404081016-ea25e30cdcbc
