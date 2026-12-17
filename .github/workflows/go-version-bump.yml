@@ -25,6 +25,9 @@ jobs:
     steps:
       - name: Clone the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tests run third-party code, so do not leave the token on disk.
+          persist-credentials: false
 
       - name: Find the latest stable Go release
         id: latest
@@ -34,7 +37,6 @@ jobs:
           current="$(sed -n 's/^go //p' go.mod)"
           echo "current=${current} latest=${latest}"
           echo "version=${latest}" >>"$GITHUB_OUTPUT"
-          echo "minor=$(echo "$latest" | cut -d. -f1,2)" >>"$GITHUB_OUTPUT"
 
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -46,12 +48,11 @@ jobs:
         id: bump
         env:
           VERSION: ${{ steps.latest.outputs.version }}
-          MINOR: ${{ steps.latest.outputs.minor }}
         run: |
           # The golang images do not download newer toolchains, so builds fail
           # until Docker Hub has this exact release (it can lag by a few hours).
-          if ! docker manifest inspect "golang:${VERSION}" >/dev/null 2>&1; then
-            echo "::warning::golang:${VERSION} is not on Docker Hub yet, skipping this run"
+          if ! docker manifest inspect "golang:${VERSION}" >/dev/null; then
+            echo "::warning::Could not find golang:${VERSION} on Docker Hub, skipping this run (see the docker error in the log)"
             echo "changed=false" >>"$GITHUB_OUTPUT"
             exit 0
           fi
@@ -67,8 +68,9 @@ jobs:
             (cd "$dir" && go mod edit -go="$VERSION" && go mod tidy)
           done
 
-          # Keep the builder image on the same Go minor version.
-          sed -i -E "s/golang:1\.[0-9]+([^0-9.]|$)/golang:${MINOR}\1/" build/postgres-operator/Dockerfile
+          # Use the exact release: an older cached golang:<minor> image would
+          # fail to build a module that requires a newer patch release.
+          sed -i -E "s/golang:1\.[0-9]+(\.[0-9]+)?([^0-9.]|$)/golang:${VERSION}\2/" build/postgres-operator/Dockerfile
 
           git diff --stat
           if git diff --quiet; then
@@ -100,7 +102,7 @@ jobs:
           body: |
             Bumps the `go` directive to ${{ steps.latest.outputs.version }} in the go.mod
             files of ${{ env.MODULES }}, runs `go mod tidy`, and moves the `golang` builder
-            image in `build/postgres-operator/Dockerfile` to ${{ steps.latest.outputs.minor }}.
+            image in `build/postgres-operator/Dockerfile` to the same version.
             GitHub workflows and `Jenkinsfile` read the Go version from go.mod.
             `go build ./...`, `make check` and `make check-envtest` passed before this PR
             was opened.
