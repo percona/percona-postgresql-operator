@@ -14,7 +14,7 @@ commands:
       kubectl -n "${NAMESPACE}" delete perconapgcluster "${cluster}" --wait=false
       remove_all_finalizers
       kubectl -n "${NAMESPACE}" wait --for=delete "perconapgcluster/${cluster}" --timeout=120s
-      kubectl -n "${NAMESPACE}" wait --for=delete "postgrescluster/${cluster}" --timeout=120s
+      kubectl -n "${NAMESPACE}" wait --for=delete "postgresclusters.upstream.pgv2.percona.com/${cluster}" --timeout=120s
 
       kubectl -n "${NAMESPACE}" delete pvc \
         -l postgres-operator.crunchydata.com/cluster="${cluster}" \

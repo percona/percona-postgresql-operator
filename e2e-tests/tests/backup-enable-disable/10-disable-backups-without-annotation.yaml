@@ -13,6 +13,6 @@ commands:
         | kubectl -n "${NAMESPACE}" apply -f -
 
       retry 60 5 bash -c '
-        kubectl -n "${NAMESPACE}" get postgrescluster some-name -o json \
+        kubectl -n "${NAMESPACE}" get postgresclusters.upstream.pgv2.percona.com some-name -o json \
           | jq -e '"'"'.status.conditions[] | select(.type == "Progressing" and .reason == "Paused" and .status == "False" and (.message | contains("authorize backup removal")))'"'"' >/dev/null
       '
