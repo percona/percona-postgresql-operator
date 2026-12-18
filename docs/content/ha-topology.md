@@ -70,6 +70,8 @@ Logical replicas often break after a failover, and other features place their ow
 
 ## Next steps
 
+The default cluster is already highly available. To remove the risk of losing acknowledged writes on failover, turn on synchronous replication.
+
 [Configure high-availability](ha-deploy.md){.md-button}
 
 ## See also
