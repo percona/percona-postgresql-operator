@@ -4914,6 +4914,11 @@ spec:
                     type: object
                   trackLatestRestorableTime:
                     type: boolean
+                  trackLatestRestorableTimeInterval:
+                    type: string
+                    x-kubernetes-validations:
+                    - message: must be a duration of at least 1s, such as 60s or 5m
+                      rule: duration(self) >= duration('1s')
                   volumeSnapshots:
                     properties:
                       className:

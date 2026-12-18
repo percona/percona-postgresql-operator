@@ -20,6 +20,8 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -2379,6 +2381,64 @@ var _ = Describe("CR Validations", Ordered, func() {
 				Expect(err.Error()).To(ContainSubstring(
 					"At least one repository must be configured when backups are enabled",
 				))
+			})
+		})
+	})
+
+	Context("trackLatestRestorableTimeInterval validations", Ordered, func() {
+		// createWithInterval sets the interval as a raw string, so values that
+		// metav1.Duration can't produce, like "1d", reach the API server too.
+		createWithInterval := func(name, interval string) error {
+			cr, err := readDefaultCR(name, ns)
+			Expect(err).NotTo(HaveOccurred())
+
+			obj, err := runtime.DefaultUnstructuredConverter.ToUnstructured(cr)
+			Expect(err).NotTo(HaveOccurred())
+
+			u := &unstructured.Unstructured{Object: obj}
+			Expect(unstructured.SetNestedField(u.Object, interval,
+				"spec", "backups", "trackLatestRestorableTimeInterval")).To(Succeed())
+
+			return k8sClient.Create(ctx, u)
+		}
+
+		When("creating a CR with a valid interval", func() {
+			It("should accept the minimum of 1s", func() {
+				Expect(createWithInterval("cr-validation-wal-interval-1", "1s")).To(Succeed())
+			})
+
+			It("should accept 1h30m and decode it", func() {
+				Expect(createWithInterval("cr-validation-wal-interval-2", "1h30m")).To(Succeed())
+
+				cr := &v2.PerconaPGCluster{}
+				Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "cr-validation-wal-interval-2", Namespace: ns}, cr)).To(Succeed())
+				Expect(cr.Spec.Backups.GetTrackLatestRestorableTimeInterval()).To(Equal(90 * time.Minute))
+			})
+		})
+
+		When("creating a CR with an invalid interval", func() {
+			It("should reject 0s", func() {
+				err := createWithInterval("cr-validation-wal-interval-3", "0s")
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("must be a duration of at least 1s"))
+			})
+
+			It("should reject a value below 1s", func() {
+				err := createWithInterval("cr-validation-wal-interval-4", "500ms")
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("must be a duration of at least 1s"))
+			})
+
+			It("should reject a negative value", func() {
+				err := createWithInterval("cr-validation-wal-interval-5", "-1m")
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("must be a duration of at least 1s"))
+			})
+
+			It("should reject a value Go can't parse", func() {
+				err := createWithInterval("cr-validation-wal-interval-6", "1d")
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("must be a duration of at least 1s"))
 			})
 		})
 	})
