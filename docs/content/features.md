@@ -1,94 +1,103 @@
-# Features and capabilities
+# Features
 
-Percona Operator for PostgreSQL is a Kubernetes-native controller that automatically manages the full lifecycle of [Percona Distribution for PostgreSQL :octicons-link-external-16:](https://www.percona.com/software/postgresql-distribution) clusters. The Operator offloads your teams from manual day-to-day database management operations empowering them to focus on tasks that matter instead. To learn how the Operator fits into Kubernetes, see [Kubernetes Operator concepts](operator-concepts.md).
+Percona Operator for PostgreSQL runs [Percona Distribution for PostgreSQL :octicons-link-external-16:](https://www.percona.com/software/postgresql-distribution) on Kubernetes and manages the full lifecycle of each cluster: deployment, high availability, backups, scaling, upgrades and security. You describe the cluster you want in a Custom Resource, and the Operator creates and maintains the Kubernetes objects that run it.
 
-Here’s what Percona Operator for PostgreSQL brings to your infrastructure:
+Percona Operator for PostgreSQL is open source and is based on the Crunchy Data PostgreSQL Operator. It uses standard PostgreSQL tools: [Patroni :octicons-link-external-16:](https://patroni.readthedocs.io/) for high availability, [pgBackRest :octicons-link-external-16:](https://pgbackrest.org/) for backups and [pgBouncer :octicons-link-external-16:](https://www.pgbouncer.org/) for connection pooling.
 
-## High availability and failover
+## Core capabilities
 
-Run PostgreSQL with confidence: [Patroni :octicons-link-external-16:](https://patroni.readthedocs.io/) provides automatic leader election, failover, and coordination with Distributed Configuration Store, so your cluster stays available through node and Pod failures. For architecture details, see [Cluster architecture](architecture.md).
+Here is what the Operator brings to your infrastructure, by feature area.
 
-* **Automatic failover** — Patroni manages leader election and failover to ensure the cluster always has a healthy primary. See [High availability](ha-deploy.md).
-* **Zero data loss failover** — WAL-based replication limits data loss during failover; synchronous replication is available when you need stronger guarantees.
-* **Health monitoring** — Continuous health checks trigger failover when PostgreSQL is not ready to serve traffic.
-* **Manual switchover** — [Promote a replica to primary](change-primary.md) in a controlled way for maintenance.
+### High availability and topology
 
-## Automated backup and restore flows
+**What PostgreSQL and Patroni give you**: streaming replication from one primary to its replicas. Patroni runs in every database Pod, elects the primary and fails over when the primary stops renewing its leader lock.
 
-Safeguard your data at any scale: the Operator automates backups and restores using [pgBackRest :octicons-link-external-16:](https://pgbackrest.org/), a robust open source solution trusted for PostgreSQL in production. Read [About backups](backups.md) for the full workflow.
+**What the Operator adds**: it deploys and configures Patroni for you, so a cluster is highly available from the start.
 
-Also, leverage Kubernetes [PersistentVolumeClaim snapshots](backups-pvc-snapshots.md) for rapid, consistent backup and restore operations. It is especially valuable for large database clusters.
+* **Automatic failover**: Patroni keeps its leader lock in a Kubernetes object, so the cluster needs no separate configuration store. See [Failover and recovery](debug-failover.md) for how long recovery takes and which writes you can lose.
+* **Synchronous replication**: with the default asynchronous replication, a failover can lose writes that the primary acknowledged but had not yet sent to a replica. [Enable synchronous replication](ha-deploy.md#configure-synchronous-replication) when you can't accept that.
+* **Controlled switchover**: [change the primary instance](change-primary.md) before planned maintenance.
+* **Pod placement**: use [affinity, anti-affinity and tolerations](constraints.md) to spread instances across nodes and zones, so one failure doesn't take down several of them.
 
-* **Full, incremental, and differential backups** — Select the backup strategy that matches your recovery objectives and storage requirements.
-* **Point-in-time recovery (PITR)** — Achieve low Recovery Point Objectives (RPO) by [restoring to any specific time](backups-pitr.md) using WAL archives.
-* **Scheduled backups** — Automate backups on your chosen [schedule with cron-like expressions](backups-schedule.md).
-* **Flexible storage** — Store backups in S3-compatible object storage or on local PersistentVolumes for hybrid strategies.
-* **PVC snapshot support** — Boost backup and restore performance for large datasets with a point-in-time snapshot of your data volume.
-* **Encryption** — [Secure backups at rest](backup-encryption.md) where your storage backends and configuration allow it.
-* **Retention** — Manage backup lifecycle and [automate old backup cleanup](backup-retention.md) to prevent storage sprawl.
+### Backup and restore
 
-## Connection pooling with pgBouncer
+The Operator runs pgBackRest in the cluster and archives the write-ahead log (WAL) continuously. The [Backup and restore](backups.md) overview explains backup methods, repositories, types and storage.
 
-Reduce connection churn and spread read load without extra operational burden.
+* **Scheduled and on-demand backups**: full, differential and incremental backups, [on a schedule](backups-schedule.md) or [when you need one](backups-ondemand.md).
+* **Backup storage**: Amazon S3 and S3-compatible storage, Google Cloud Storage, Microsoft Azure Blob Storage (tech preview) or a Persistent Volume. See [Configure storage for backups](backups-storage.md).
+* **Restore**: [restore to the same cluster or to a new one](backups-restore.md).
+* **Point-in-time recovery**: [restore the database to a specific moment](backups-pitr.md) from the archived WAL.
+* **PVC snapshots** (tech preview): storage-level copies of the data volumes for faster backups and restores of large clusters. They need the `BackupSnapshots` feature gate. See [About PVC snapshots](backups-pvc-snapshots.md).
+* **Encryption, retention and faster archiving**: [encrypt backups](backup-encryption.md), [remove old backups automatically](backup-retention.md) and [speed up WAL archiving](async-archiving.md).
 
-* **Efficient pooling** — Lower PostgreSQL connection overhead by pooling client connections
-* **Flexible pooling modes** — Choose how clients share PostgreSQL connections: `session` mode (default) holds a connection for the full client session; `transaction` mode frees it after each transaction to serve more clients with fewer backend connections; `statement` mode returns the server after every query for maximum reuse, but does not allow multi-statement transactions.
-* **Read balancing** — Distribute read queries across replicas where configured
-* **High availability** — Replica pgBouncer instances provide high availability
-* **Pause and resume connections** — [Pause pgBouncer](pause-pgbouncer.md) for planned restarts, maintenance, or switchover without dropping client connections
-* **Integrated lifecycle** — Automatically configured and managed by the Operator
+### Disaster recovery
 
-## Automated scaling and resource management
+A standby cluster in another namespace or Kubernetes cluster follows your primary site and can take over when that site fails. The [Disaster recovery](standby.md) overview explains the standby types and the recovery point objective.
 
-Scale your cluster up or down to match demand while keeping changes declarative.
+* **Three replication methods**: replicate [from backups in a shared repository](standby-backup.md), [by streaming replication](standby-streaming.md), or [by streaming with the backup repository as a fallback](standby.md#types-of-standby-clusters) when streaming falls behind.
+* **Lag detection**: the Operator reports how far the standby cluster is behind in the cluster status.
+* **Failover and role swap**: [promote the standby cluster](standby-failover.md) when the primary site fails, or [swap the roles of the sites](standby-switchover.md) for a planned move.
 
-* **Declarative clusters** — Describe desired cluster state in YAML; the Operator automatically reconciles Kubernetes resources to match.
-* **Replica scaling** — [Adjust replica count](scaling-horizontal.md) in the Custom Resource to scale horizontally.
-* **Dynamic configuration** — [Update PostgreSQL parameters](options.md) without a full cluster restart.
-* **Self-healing** — The Operator automatically detects and recovers from Pod crashes, node issues, and common network problems.
-* **Rolling updates** — Apply configuration and image updates with controlled rollouts.
-* **Storage expansion** — Automatically [increase storage size](scaling-vertical.md#scale-storage) for PostgreSQL instances when supported by your environment and configuration.
+### Scaling and storage
 
-## PostgreSQL-specific features
+Change the size and shape of a cluster in the Custom Resource. The Operator applies the change. See [Scaling](scaling.md).
 
-Use PostgreSQL capabilities that operators expect in production.
+* **Horizontal scaling**: [add replicas or instance sets](scaling-horizontal.md).
+* **Vertical scaling**: [change CPU, memory and storage](scaling-vertical.md). With the `AutoGrowVolumes` feature gate, the Operator [grows data volumes automatically](scaling-vertical.md#automated-scaling-with-auto-growable-disks) as they fill up.
+* **Logical replicas** (tech preview): [read-only copies for reporting](logical-replication.md) that take read load off the primary. They don't take part in failover and need PostgreSQL 17 or later.
+* **Huge pages**: [use huge pages](huge-pages.md) for more predictable memory use on large instances.
+* **Tablespaces**: [place tablespaces on dedicated volumes](tablespaces.md).
 
-* **WAL storage** — Optional dedicated volumes for Write-Ahead Logs when you want to separate I/O.
-* **Tablespaces** — Custom [tablespaces](tablespaces.md) with dedicated storage.
-* **Extensions** — Built-in support for extensions such as pg_stat_monitor, pgAudit, set_user, wal2json, plus ability to extend PostgreSQL with [custom extensions](custom-extensions.md).
-* **Users and databases** — Automatically create users, databases, and manage credentials.
-* **Init SQL** — Execute [custom SQL scripts during cluster initialization](initsql.md).
-* **Logical replicas** (tech preview) — Extra read-only instances in the same cluster for reporting and other heavy reads. Each replica has its own volume and Service. Patroni does not manage or promote them. See [Deploy a logical replica](logical-replication.md).
+### Security
 
-## Standby clusters for disaster recovery
+* **Users and credentials**: the Operator creates users and databases from the Custom Resource and stores each user's password and connection details in a Secret. See [Application and system users](users.md).
+* **LDAP authentication**: [authenticate database users against an LDAP server](LDAP.md).
+* **Transport encryption (TLS)**: client traffic and traffic between cluster components is encrypted. Use certificates that the Operator generates, that cert-manager issues or that you provide. See [About TLS](TLS.md).
+* **Data-at-rest encryption** (tech preview): [`pg_tde`](encryption.md) encrypts tables and indexes on disk, and optionally WAL, with keys in HashiCorp Vault. It needs PostgreSQL 17 or later.
 
-Leverage disaster-recovery topologies that fit your RTO and RPO.
+### Monitoring and observability
 
-* **Backups or streaming** — Deploy your standby cluster based on backups or streaming replication, depending on your architecture
-* **Cross-namespace or cross-cluster** — Primary and standby clusters can run in different namespaces or Kubernetes clusters
-* **Promotion** — Promote a standby to primary when you need to recover from an outage or drill a failover
+* **Percona Monitoring and Management (PMM)**: [connect the cluster to PMM](monitoring.md) for dashboards and query analytics. Query statistics come from `pg_stat_monitor` by default.
+* **Kubernetes monitoring**: [monitor the Kubernetes layer](monitor-kubernetes.md) alongside the database.
+* **Prometheus metrics**: [expose PostgreSQL metrics with `postgres_exporter`](postgres-exporter.md) running as a sidecar.
+* **Logging**: [keep PostgreSQL and pgBackRest logs across Pod restarts](persistent-logging.md) with Fluent Bit, and [rotate them](log-rotation.md).
 
-## Security and compliance
+### Networking and connection pooling
 
-Keep traffic and data protected with encryption and flexible TLS workflows.
+* **pgBouncer**: the Operator deploys pgBouncer in front of the primary and applies the pool settings, such as `pool_mode`, from the Custom Resource. See [Expose the cluster](expose.md).
+* **Read and write pools**: [send read traffic to the replicas](expose.md#configure-separate-read-and-write-pools) through a separate pool.
+* **Pause and resume**: [pause client traffic through pgBouncer](pause-pgbouncer.md) for a restart or a planned switchover, without dropping client connections.
+* **External access**: expose the cluster outside Kubernetes through pgBouncer or [without it](expose.md#exposing-the-cluster-without-pgbouncer).
+* **DNS suffix**: [set the cluster domain](dns-suffix.md) when your Kubernetes cluster doesn't use `cluster.local`.
 
-* **Data-at-rest encryption** — Encrypt PostgreSQL table data on disk with [pg_tde and HashiCorp Vault](encryption.md) (tech preview).
-* **TLS for connections** — Encrypt client traffic and traffic between cluster components
-* **Certificates** — Comply with your security policy via [custom certificates](tls-manual.md) or automated certificate generation [with cert-manager](tls-cert-manager.md) with configurable lifecycle management.
+### PostgreSQL extensions
 
-## Monitoring and observability
+* **Built-in extensions**: turn on `pg_stat_monitor`, `pg_stat_statements`, `pg_audit`, `pgvector`, `pg_repack`, `pg_cron`, `set_user` and `pg_tde` in the Custom Resource. See [Manage PostgreSQL extensions](custom-extensions.md).
+* **Custom extensions**: [load extensions that aren't built in](custom-extensions.md#add-custom-extensions) from external storage, without building your own Operator image.
+* **PostGIS**: [add geospatial support](postgis.md) with the PostGIS extension.
 
-Understand performance and troubleshoot faster with metrics and optional Percona tooling.
+### Data migration
 
-* **PMM integration** — Connect the cluster to [Percona Monitoring and Management (PMM) :octicons-link-external-16:](https://www.percona.com/software/database-tools/percona-monitoring-and-management) for dashboards and alerting.
-* **Persistent logging** — Collect PostgreSQL and pgBackRest logs with Fluent Bit, keep them on the data volume across Pod restarts, and optionally forward them to remote outputs. See [Persistent logging](persistent-logging.md) and [Log rotation](log-rotation.md).
-* **pg_stat_monitor** — Get query performance insights with fingerprinting when you enable the extension.
-* **Broad metrics** — Track connection counts, transaction rates, cache hit ratios, replication lag, and more.
-* **Query analytics** — Deeper query analysis in PMM. See [Query Analytics :octicons-link-external-16:](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/index.html#__tabbed_1_2) in the PMM documentation.
+Move a cluster from the Crunchy Data PostgreSQL Operator with a standby cluster, backup and restore, or the existing data volumes. See [Migrate from Crunchy](migrate-from-crunchy.md) to choose a method. Whatever the method run the [pre-migration compatibility checks](migrate-checklist.md) first.
 
-## Operator capabilities
+### Customization and extensibility
 
-Operate at the scale of your platform with flexible reconciliation scope.
+* **PostgreSQL configuration**: [change PostgreSQL options and `pg_hba` rules](options.md), and [run SQL commands when the cluster is created](initsql.md).
+* **What runs beside PostgreSQL**: [add sidecar containers](sidecar.md) and [mount extra volumes](extra-volumes.md).
+* **Labels, annotations and environment variables**: [add labels and annotations](annotations.md) and [set environment variables](env-vars.md) for the Operator and the cluster components.
+* **Images**: [use a private registry](custom-registry.md) or [run community PostgreSQL images](install-community.md).
+* **Many clusters**: [manage clusters in several namespaces](cluster-wide.md) and [reconcile them concurrently](reconciliation-concurrency.md).
 
-* **Selective namespaces** — Reconcile clusters in a single namespace or multi-namespace mode. See [cluster-wide deployment](cluster-wide.md) to learn more.
-* **Concurrent reconciliation** — Run [concurrent reconciliations](reconciliation-concurrency.md) to manage many clusters efficiently.
+## Limits and comparison
+
+Before you choose the Operator, check the [known limitations](limitations.md), the [supported versions and platforms](versions.md) and the [comparison with other solutions](compare.md).
+
+## Understand how it works
+
+[Cluster architecture](architecture.md) explains the components the Operator manages and how they work together.
+
+## Next steps
+
+Install the Operator, connect to PostgreSQL and take your first backup in a few minutes.
+
+[Try the Operator :material-arrow-right:](quickstart.md){.md-button}

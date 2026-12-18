@@ -222,7 +222,6 @@ nav:
           - "Connect to PostgreSQL": connect.md
           - "Insert sample data": data-insert.md
           - "Take your first backup": backup-tutorial.md
-          - "Monitor the database with PMM": monitoring-tutorial.md
           - "Delete the Operator and database": delete.md
           - "What's next": what-next.md
     - Installation:
