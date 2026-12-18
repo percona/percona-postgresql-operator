@@ -20,7 +20,7 @@ When you create a PostgreSQL cluster with the Operator and do not specify any ad
     - `dbname`: The name of the database that the user has access to by default.
     - `host`: The name of the host of the database. This references the Service of the primary PostgreSQL instance.
     - `port`: The port that the database is listening on.
-    - `uri`: A PostgreSQL connection URI that provides all the information for logging into the PostgreSQL database via pgBouncer
+    - `uri`: A PostgreSQL connection URI that provides all the information for logging into the PostgreSQL database through the primary Service. When pgBouncer is enabled, the Secret also has `pgbouncer-uri` for connections through pgBouncer, plus `pgbouncer-host`, `pgbouncer-port` and `pgbouncer-jdbc-uri`
     - `jdbc-uri`: A PostgreSQL JDBC connection URI that provides all the information for logging into the PostgreSQL database via the JDBC driver.
 
 As an example, with the default PostgreSQL cluster name `cluster1`, the Operator creates the following:
@@ -44,6 +44,7 @@ Here's what you need to know:
 **Adding custom users and databases:**
 
 - If you define custom users in `spec.users` during cluster creation, the Operator does **not** create any default users or databases (except for the `postgres` database). If you want additional databases, you must specify them explicitly.
+- When `spec.users` lists users, the Operator manages only those users. A user that you leave out, including the default user, keeps its role, its databases and its Secret, and existing connections keep working. But the Operator no longer changes that user's password or databases. To keep the default user managed after you add other users, list it too.
 - For each user added in `spec.users`, the Operator creates a Secret named `<clusterName>-pguser-<userName>` with that user's credentials. You can override this Secret name using the `spec.users.secretName` option.
     - If you do **not** specify any databases for a custom user, the resulting Secret will **not** include `dbname` or `uri` fields. This means the user will not have access to any database until one is assigned later.
     - If you include at least one database in `spec.users.databases` for the user, the Secret will include connection credentials for the **first** database in the list (`dbname` and `uri`).
