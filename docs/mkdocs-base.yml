@@ -52,6 +52,7 @@ theme:
     #- navigation.tabs.sticky
     #- navigation.sections
     - navigation.tracking
+    - navigation.path
     - content.tabs.link
     #- content.action.edit
     - content.action.view
@@ -200,67 +201,64 @@ extra: # Used in main.html template and can't be externalized
 # Common navigation for percona.com, render.com and PDF
 nav:
 
-    - Home: index.md
-    - Understand the Operator:
-          - "Kubernetes Operator concepts": operator-concepts.md
-          - "Features and capabilities": features.md
-          - "How the Operator works": operator-how-it-works.md
-          - "Cluster architecture": architecture.md
+    - Welcome: index.md
+    - Get help from Percona: get-help.md
+    - About:
+          - Design and architecture:
+              - "Kubernetes Operator concepts": operator-concepts.md
+              - "How the Operator works": operator-how-it-works.md
+              - "Cluster architecture": architecture.md
           - "Comparison with other solutions": compare.md
           - "Known limitations": limitations.md
-    - get-help.md
-    - Quickstart guide:
-          - "Overview": quickstart.md
-          - "System requirements": System-Requirements.md
-          - 1 Quick install:
-            - "With kubectl": kubectl.md
-            - "With Helm": helm.md
-          - 2 Connect to PostgreSQL: connect.md
-          - 3 Insert data: data-insert.md
-          - 4 Make a backup: backup-tutorial.md
-          - 5 Monitor the database with PMM: monitoring-tutorial.md
-          - What's next: what-next.md
+    - Features:
+          - features.md
+          - "Backup and restore": backups.md
+          - "Disaster recovery": standby.md
+          - "Scaling and storage": scaling.md
+          - "Data migration": migrate-from-crunchy.md
+    - Try the Operator:
+          - quickstart.md
+          - "Quick install": kubectl.md
+          - "Connect to PostgreSQL": connect.md
+          - "Insert sample data": data-insert.md
+          - "Take your first backup": backup-tutorial.md
+          - "Monitor the database with PMM": monitoring-tutorial.md
+          - "Delete the Operator and database": delete.md
+          - "What's next": what-next.md
     - Installation:
-          - "Install on Minikube": minikube.md
+          - Plan your installation:
+            - "System requirements": System-Requirements.md
+          - Create a Kubernetes cluster:
+            - "Install on Minikube": minikube.md
+            - "Install on Google Kubernetes Engine (GKE)": gke.md
+            - "Install on Amazon Elastic Kubernetes Service (AWS EKS)": eks.md
+            - "Install on Microsoft Azure Kubernetes Service (AKS)": aks.md
+            - "Install on Rancher Kubernetes Engine (RKE2)": rke2.md
+          - Install in a single namespace:
+            - "Install with Helm": helm.md
+            - "Generic Kubernetes installation": kubernetes.md
+            - "Install the database with customized parameters": custom-install.md
+            - "Deploy a cluster with community PostgreSQL images": install-community.md
+            - "Install on OpenShift": openshift.md
+          - "Single-namespace and multi-namespace deployment": cluster-wide.md
           - "Install with OpenEverest": everest.md
-          - "Install on Google Kubernetes Engine (GKE)": gke.md
-          - "Install on Amazon Elastic Kubernetes Service (AWS EKS)": eks.md
-          - "Install on Microsoft Azure Kubernetes Service (AKS)": aks.md
-          - "Install on OpenShift": openshift.md
-          - "Install on Rancher Kubernetes Engine (RKE2)": rke2.md
-          - "Generic Kubernetes installation": kubernetes.md
-    - Configuration:
-          - "Application and system users": users.md
-          - LDAP authentication: 
-              - "About LDAP authentication": LDAP.md
-              - "Configure LDAP authentication": ldap-setup.md
-          - "Exposing the cluster": expose.md
-          - "Changing PostgreSQL options": options.md
-          - "Anti-affinity and tolerations": constraints.md
-          - "Labels and annotations": annotations.md
-          - Transparent data encryption (TDE):
-            - About TDE: encryption.md
-            - Configure TDE with HashiCorp Vault: encryption-setup.md
-            - Disable encryption: encryption-disable.md
-          - Transport encryption (TLS/SSL):
-            - "About TLS/SSL": TLS.md
-            - "Configure TLS/SSL with the Operator using cert-manager": tls-cert-manager.md
-            - "Migrate from Operator-generated certificates to cert-manager": tls-migrate-to-cert-manager.md
-            - "Migrate from cert-manager to custom TLS certificates": tls-migrate-from-cert-manager.md
-            - "Generate certificates manually": tls-manual.md
-            - "Trust additional CAs for PgBouncer client mTLS": tls-pgbouncer-trusted-cas.md
-            - "Update TLS/SSL certificates": tls-update.md
-            - "Check TLS communication": tls-verify-communication.md
-            - tls-cert-management-policy.md
-          - "Telemetry": telemetry.md
-          - reconciliation-concurrency.md
-          - Environment variables: 
-            - "About environment variables": env-vars.md
-            - "Operator environment variables": env-var-operator.md
-            - "Cluster component environment variables": env-var-cluster.md
-    - Management:
-          - Back up and restore: 
-            - "About backups": backups.md
+    - Upgrade and version management:
+          - About upgrades: update.md
+          - Upgrade the Operator: update-operator.md
+          - Upgrade PostgreSQL:
+            - "About database upgrades": update-database.md
+            - update-db-minor.md
+            - update-db-major.md
+            - "Upgrade PostgreSQL extensions": update-extensions.md
+          - "Upgrade on OpenShift": update-openshift.md
+          - "Repair data after a collation change": collation-repair.md
+
+    - User guides:
+          - High availability and topology:
+            - "High availability": ha-deploy.md
+            - "Change the primary instance": change-primary.md
+            - "Control Pod scheduling": constraints.md
+          - Backup and restore:
             - Configure storage for backups:
               - "Overview": backups-storage.md
               - "Amazon S3 storage": backups-storage-s3.md
@@ -288,63 +286,69 @@ nav:
             - "Backup retention": backup-retention.md
             - backups-delete.md
             - backups-disable.md
-          - Deploy a standby cluster for Disaster Recovery:
-            - "Introduction": standby.md
-            - "Deploy standby cluster based on backups": standby-backup.md
-            - "Deploy standby cluster based on streaming replication": standby-streaming.md
-            - "Failover": standby-failover.md
+          - Disaster recovery:
+            - "Deploy a standby cluster based on backups": standby-backup.md
+            - "Deploy a standby cluster based on streaming replication": standby-streaming.md
+            - "Fail over to the standby cluster": standby-failover.md
             - "Swap roles between sites": standby-switchover.md
-          - Scale your cluster:
-            - "Overview": scaling.md
+          - Scaling and storage:
             - "Horizontal scaling": scaling-horizontal.md
             - "Vertical scaling": scaling-vertical.md
-          - "High-availability": ha-deploy.md
-          - Deploy logical replicas: logical-replication.md
-          - "Huge pages": huge-pages.md
-          - "Add sidecar containers": sidecar.md
-          - "Add extra volumes": extra-volumes.md
-          - "Restart or pause the cluster": pause.md
-          - "Orchestrate pgBouncer connections": pause-pgbouncer.md
-          - Monitoring:
-             - "Monitor the database with PMM": monitoring.md
-             - "Monitor Kubernetes": monitor-kubernetes.md
-             - postgres-exporter.md
-          - Logging:
+            - "Deploy a logical replica": logical-replication.md
+            - "Huge pages": huge-pages.md
+            - "Use tablespaces": tablespaces.md
+          - Security:
+            - "Application and system users": users.md
+            - LDAP authentication:
+              - "About LDAP authentication": LDAP.md
+              - "Configure LDAP authentication": ldap-setup.md
+            - Transport encryption (TLS/SSL):
+              - "About TLS/SSL": TLS.md
+              - "Configure TLS/SSL with the Operator using cert-manager": tls-cert-manager.md
+              - "Migrate from Operator-generated certificates to cert-manager": tls-migrate-to-cert-manager.md
+              - "Migrate from cert-manager to custom TLS certificates": tls-migrate-from-cert-manager.md
+              - "Generate certificates manually": tls-manual.md
+              - "Trust additional CAs for PgBouncer client mTLS": tls-pgbouncer-trusted-cas.md
+              - "Update TLS/SSL certificates": tls-update.md
+              - "Check TLS communication": tls-verify-communication.md
+              - tls-cert-management-policy.md
+            - Data-at-rest encryption (TDE):
+              - "About TDE": encryption.md
+              - "Configure TDE with HashiCorp Vault": encryption-setup.md
+              - "Disable encryption": encryption-disable.md
+          - Monitoring and observability:
+            - "Monitor the database with PMM": monitoring.md
+            - "Monitor Kubernetes": monitor-kubernetes.md
+            - postgres-exporter.md
+            - Logging:
               - "Persistent logging": persistent-logging.md
               - "Log rotation": log-rotation.md
-    
-    - Upgrade:
-          - About upgrades: update.md
-          - Upgrade the Operator: update-operator.md
-          - Upgrade the database: 
-            - "About database upgrades": update-database.md
-            - update-db-minor.md
-            - update-db-major.md
-          - "Upgrade PostgreSQL extensions": update-extensions.md
-          - "Upgrade on Percona Operator for PostgreSQL on OpenShift": update-openshift.md
-          - Migrate from Crunchy Operator for PostgreSQL: 
-              - "About migration from Crunchy to Percona Operator for PostgreSQL": migrate-from-crunchy.md
-              - "Pre-migration compatibility checks": migrate-checklist.md
-              - "Crunchy and Percona Custom Resource differences": migrate-crunchy-differences.md
-              - "Migrate using a standby cluster": migrate-from-crunchy-standby.md
-              - "Migrate using backup and restore": migrate-from-crunchy-backup-restore.md
-              - "Migrate using data volumes": migrate-from-crunchy-data-volumes.md
-          - "Repair data after a collation change": collation-repair.md
- 
-    - How-to:
-          - "Install the database with customized parameters": custom-install.md
-          - "Run Initialization SQL commands at cluster creation time": initsql.md
-          - "Change PostgreSQL primary instance": change-primary.md
-          - "How to use private registry": custom-registry.md
-          - "Deploy a cluster with community PostgreSQL images": install-community.md
-          - "Manage PostgreSQL extensions": custom-extensions.md
-          - "Provide Percona Operator for PostgreSQL single-namespace and multi-namespace deployment": cluster-wide.md
-          - "Use PostgreSQL tablespaces with Percona Operator for PostgreSQL": tablespaces.md
-          - "Use PostGIS extension": postgis.md
-          - dns-suffix.md
-          - "Delete the Operator": delete.md
-          - "Retrieve Percona certified images": image-query.md
-
+          - Networking and connection pooling:
+            - "Expose the cluster": expose.md
+            - "Pause and resume pgBouncer connections": pause-pgbouncer.md
+            - dns-suffix.md
+          - PostgreSQL extensions:
+            - "Manage PostgreSQL extensions": custom-extensions.md
+            - "Use the PostGIS extension": postgis.md
+          - Data migration:
+            - "Pre-migration compatibility checks": migrate-checklist.md
+            - "Crunchy and Percona Custom Resource differences": migrate-crunchy-differences.md
+            - "Migrate using a standby cluster": migrate-from-crunchy-standby.md
+            - "Migrate using backup and restore": migrate-from-crunchy-backup-restore.md
+            - "Migrate using data volumes": migrate-from-crunchy-data-volumes.md
+          - Customization and extensibility:
+            - "Change PostgreSQL options": options.md
+            - "Run initialization SQL at cluster creation": initsql.md
+            - "Add sidecar containers": sidecar.md
+            - "Mount extra volumes": extra-volumes.md
+            - Environment variables:
+              - "About environment variables": env-vars.md
+              - "Operator environment variables": env-var-operator.md
+              - "Cluster component environment variables": env-var-cluster.md
+            - "Labels and annotations": annotations.md
+            - reconciliation-concurrency.md
+            - "Use a private registry": custom-registry.md
+          - "Pause or restart the cluster": pause.md
     - Troubleshooting:
           - "Initial troubleshooting": debug.md
           - "Failover and recovery": debug-failover.md
@@ -360,13 +364,16 @@ nav:
             - "Custom Resource options": operator.md
             - "Backup resource options": backup-resource-options.md
             - "Restore resource options": restore-options.md
-            - "Custom resource statuses": cr-statuses.md
             - "Secrets options": secret-options.md
             - "Upgrade resource options": upgrade-options.md
+          - "Custom resource statuses": cr-statuses.md
           - "Immutable options": immutable-options.md
-          - "Percona certified images": images.md
-          - "PostgreSQL Community images": images-community.md
+          - Certified images:
+            - "Percona certified images": images.md
+            - "PostgreSQL Community images": images-community.md
+            - "Retrieve Percona certified images": image-query.md
           - "Versions compatibility": versions.md
+          - "Telemetry": telemetry.md
           - "About documentation": about-docs.md
           - Legal:
             - "Copyright and licensing information": copyright.md
