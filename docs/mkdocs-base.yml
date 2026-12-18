@@ -212,6 +212,7 @@ nav:
           - "Known limitations": limitations.md
     - Features:
           - features.md
+          - "High availability and topology": ha-topology.md
           - "Backup and restore": backups.md
           - "Disaster recovery": standby.md
           - "Scaling and storage": scaling.md
@@ -254,7 +255,7 @@ nav:
 
     - User guides:
           - High availability and topology:
-            - "High availability": ha-deploy.md
+            - "Configure high availability": ha-deploy.md
             - "Change the primary instance": change-primary.md
             - "Control Pod scheduling": constraints.md
           - Backup and restore:

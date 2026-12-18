@@ -12,7 +12,7 @@ Here is what the Operator brings to your infrastructure, by feature area.
 
 **What PostgreSQL and Patroni give you**: streaming replication from one primary to its replicas. Patroni runs in every database Pod, elects the primary and fails over when the primary stops renewing its leader lock.
 
-**What the Operator adds**: it deploys and configures Patroni for you, so a cluster is highly available from the start.
+**What the Operator adds**: it deploys and configures Patroni for you, so a cluster is highly available from the start. The [High availability and topology](ha-topology.md) overview explains the cluster layout, failover and replication modes.
 
 * **Automatic failover**: Patroni keeps its leader lock in a Kubernetes object, so the cluster needs no separate configuration store. See [Failover and recovery](debug-failover.md) for how long recovery takes and which writes you can lose.
 * **Synchronous replication**: with the default asynchronous replication, a failover can lose writes that the primary acknowledged but had not yet sent to a replica. [Enable synchronous replication](ha-deploy.md#configure-synchronous-replication) when you can't accept that.
