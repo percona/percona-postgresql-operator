@@ -6,7 +6,7 @@ Cluster components:
 
 | Operator | [PostgreSQL :octicons-link-external-16:](https://www.postgresql.org/) | [pgBackRest :octicons-link-external-16:](https://pgbackrest.org/) | [pgBouncer :octicons-link-external-16:](http://pgbouncer.github.io/) |
 |:---------|:--------|:-----|:-------|
-| [3.1.2](ReleaseNotes/Kubernetes-Operator-for-PostgreSQL-RN3.1.2.md) | 14 - 19 | 2.60.1-4 | 1.26.1-4 |
+| [3.1.2](ReleaseNotes/Kubernetes-Operator-for-PostgreSQL-RN3.1.2.md) | 14 - 19 | 2.60.1-5 | 1.26.1-5 |
 | [3.1.1](ReleaseNotes/Kubernetes-Operator-for-PostgreSQL-RN3.1.1.md) | 14 - 19 | 2.60.1-2 | 1.26.1-2 |
 | [3.1.0](ReleaseNotes/Kubernetes-Operator-for-PostgreSQL-RN3.1.0.md) | 14 - 18 | 2.59.1-2 | 1.25.2-8 |
 | [3.0.0](ReleaseNotes/Kubernetes-Operator-for-PostgreSQL-RN3.0.0.md) | 14 - 18 | 2.58.0-2 | 1.25.2-1 |

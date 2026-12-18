@@ -19,11 +19,12 @@ This Operator version is developed and tested with Percona Distribution for Post
 ### Percona Distribution for PostgreSQL
 
 * **PostgreSQL** 14.25-3, 15.20-3, 16.16-3, 17.12.1-3, 18.7.1-3, 19.0.1-3 as the database. Other versions may also work but have not been tested.
-* **pgBackRest** 2.60.1-4 for backup and recovery
-* **pgBouncer** 1.26.1-4 for connection pooling
+* **pgBackRest** 2.60.1-5 for backup and recovery
+* **pgBouncer** 1.26.1-5 for connection pooling
 * **Patroni** version 4.1.5 for high-availability
-* **PostGIS** version 3.5.7
-* **PMM Client** version 3.11.0
+* **PostGIS** version 3.5.7, and 3.7.0 for PostgreSQL 19
+* **PMM Client** version 3.12.0
+* **Fluent Bit** version 5.2.1-1 for log collection
 * **cert-manager** 1.21.1
 
 ### PostgreSQL Community
@@ -48,7 +49,7 @@ Our release process includes targeted testing and validation on major cloud prov
 * [Azure Kubernetes Service (AKS) :octicons-link-external-16:](https://azure.microsoft.com/en-us/services/kubernetes-service/) 1.34 - 1.36
 * [OpenShift :octicons-link-external-16:](https://www.redhat.com/en/technologies/cloud-computing/openshift) 4.19 - 4.22
 * [Minikube :octicons-link-external-16:](https://github.com/kubernetes/minikube) 1.39.0 with Kubernetes v1.35.0
-* [Rancher :octicons-link-external-16:](https://rancher.com/docs/rke2/latest/en/) with Rancher Kubernetes Engine (RKE2) 1.34 - 1.36
+* [Rancher :octicons-link-external-16:](https://rancher.com/docs/rke2/latest/en/) 2.15.3 with Rancher Kubernetes Engine (RKE2) - 1.34 - 1.36
 
 --8<-- [end:platforms]
 
@@ -74,16 +75,16 @@ PostgreSQL, PostGIS, and the upgrade images are built separately for each UBI ve
 | :------ | :------- |
 | percona/percona-postgresql-operator:3.1.2 (x86_64) | |
 | percona/percona-postgresql-operator:3.1.2 (ARM64) | |
-| percona/percona-pgbouncer:1.26.1-4 (x86_64) | |
-| percona/percona-pgbouncer:1.26.1-4 (ARM64) | |
-| percona/percona-pgbackrest:2.60.1-4 (x86_64) | |
-| percona/percona-pgbackrest:2.60.1-4 (ARM64) | |
-| percona/fluentbit:5.1.4-2 (x86_64) | |
-| percona/fluentbit:5.1.4-2 (ARM64) | |
-| percona/pmm-client:3.11.0 (x86_64) | |
-| percona/pmm-client:3.11.0 (ARM64) | |
-| percona/pmm-server:3.11.0 (x86_64) | |
-| percona/pmm-server:3.11.0 (ARM64) | |
+| percona/percona-pgbouncer:1.26.1-5 (x86_64) | |
+| percona/percona-pgbouncer:1.26.1-5 (ARM64) | |
+| percona/percona-pgbackrest:2.60.1-5 (x86_64) | |
+| percona/percona-pgbackrest:2.60.1-5 (ARM64) | |
+| percona/fluentbit:5.2.1-1 (x86_64) | |
+| percona/fluentbit:5.2.1-1 (ARM64) | |
+| percona/pmm-client:3.12.0 (x86_64) | |
+| percona/pmm-client:3.12.0 (ARM64) | |
+| percona/pmm-server:3.12.0 (x86_64) | |
+| percona/pmm-server:3.12.0 (ARM64) | |
 
 ### Percona Distribution for PostgreSQL images by UBI
 
@@ -179,7 +180,7 @@ PostgreSQL, PostGIS, and the upgrade images are built separately for each UBI ve
     | percona/percona-distribution-postgresql-with-postgis:15.20-3-ubi10 (ARM64) | |
     | percona/percona-distribution-postgresql-with-postgis:14.25-3-ubi10 (x86_64) | |
     | percona/percona-distribution-postgresql-with-postgis:14.25-3-ubi10 (ARM64) | |
-    | percona/fluentbit:5.1.4-2-ubi10 (x86_64) | |
-    | percona/fluentbit:5.1.4-2-ubi10 (ARM64) | |
+    | percona/fluentbit:5.2.1-1-ubi10 (x86_64) | |
+    | percona/fluentbit:5.2.1-1-ubi10 (ARM64) | |
 
 --8<-- [end:images]
