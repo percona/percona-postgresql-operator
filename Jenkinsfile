@@ -1,6 +1,7 @@
 region = 'us-central1-c'
 testUrlPrefix = "https://percona-jenkins-artifactory-public.s3.amazonaws.com/cloud-pg-operator"
 tests = []
+imageBuildFailed = false
 
 void createCluster(String CLUSTER_SUFFIX) {
     withCredentials([string(credentialsId: 'GCP_PROJECT_ID', variable: 'GCP_PROJECT'), file(credentialsId: 'gcloud-key-file', variable: 'CLIENT_SECRET_FILE')]) {
@@ -481,19 +482,29 @@ pipeline {
                         docker_tag_file='results/docker/TAG'
                         mkdir -p $(dirname ${docker_tag_file})
                         echo ${DOCKER_TAG} > "${docker_tag_file}"
+                        build_status=0
                             sg docker -c "
+                                set -e
+                                trap 'docker logout' EXIT
                                 echo '\$PASS' | docker login -u '\$USER' --password-stdin
                                 export RELEASE=0
                                 export IMAGE=\$DOCKER_TAG
                                 docker buildx use multiarch 2>/dev/null || docker buildx create --name multiarch --use
                                 make build
-                                docker logout
-                            "
+                            " || build_status=$?
                         sudo rm -rf build
+                        exit $build_status
                     '''
                 }
                 stash includes: 'results/docker/TAG', name: 'IMAGE'
                 archiveArtifacts 'results/docker/TAG'
+            }
+            post {
+                failure {
+                    script {
+                        imageBuildFailed = true
+                    }
+                }
             }
         }
         stage('Check licenses') {
@@ -644,14 +655,26 @@ pipeline {
                                 comment.delete()
                             }
                         }
-                        makeReport()
-                        junit testResults: '*.xml', healthScaleFactor: 1.0
-                        archiveArtifacts '*.xml'
+                        if (imageBuildFailed) {
+                            pullRequest.comment("❌ Docker image build failed, e2e tests were not run. See the build log: ${env.BUILD_URL}console\r\n\r\ncommit: ${env.CHANGE_URL}/commits/${env.GIT_COMMIT}")
+                        } else {
+                            makeReport()
+                            junit testResults: '*.xml', healthScaleFactor: 1.0
+                            archiveArtifacts '*.xml'
 
-                        unstash 'IMAGE'
-                        def IMAGE = sh(returnStdout: true, script: "cat results/docker/TAG").trim()
-                        TestsReport = TestsReport + "\r\n\r\ncommit: ${env.CHANGE_URL}/commits/${env.GIT_COMMIT}\r\nimage: `${IMAGE}`\r\n"
-                        pullRequest.comment(TestsReport)
+                            def imageLine
+                            try {
+                                unstash 'IMAGE'
+                                imageLine = "image: `" + sh(returnStdout: true, script: "cat results/docker/TAG").trim() + "`"
+                            } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException exc) {
+                                throw exc
+                            } catch (exc) {
+                                echo "Failed to unstash the image tag: ${exc.message}"
+                                imageLine = "image: not available"
+                            }
+                            TestsReport = TestsReport + "\r\n\r\ncommit: ${env.CHANGE_URL}/commits/${env.GIT_COMMIT}\r\n${imageLine}\r\n"
+                            pullRequest.comment(TestsReport)
+                        }
                     }
                     deleteOldClusters("$CLUSTER_NAME")
                     sh """
