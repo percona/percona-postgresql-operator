@@ -143,4 +143,4 @@ Congratulations! You have made the first backup manually. Want to learn more abo
 
 ## Next steps
 
-[:material-monitor-dashboard: Monitor the database :material-arrow-right:](monitoring.md){.md-button}
+[What's next :material-arrow-right:](what-next.md){.md-button}
