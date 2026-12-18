@@ -225,6 +225,14 @@ nav:
           - "Take your first backup": backup-tutorial.md
           - "Delete the Operator and database": delete.md
           - "What's next": what-next.md
+    - Integrate your application:
+          - "Get a cluster": get-a-cluster.md
+          - "Get credentials for your app": app-credentials.md
+          - "Connect your application": connect-from-app.md
+          - "Connect from your laptop or CI": connect-from-outside.md
+          - "Connection examples (Node.js, Python, Go)": connection-examples.md
+          - "Troubleshoot connection issues": troubleshoot-connection.md
+          - "What's next for developers": what-next-developers.md
     - Installation:
           - Plan your installation:
             - "System requirements": System-Requirements.md

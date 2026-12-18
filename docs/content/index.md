@@ -33,7 +33,7 @@ Just evaluating? See what the Operator does, how it's built and how it compares 
 Choose how you want to use the Operator:
 
 * **I'm building an application**: I need to connect my app to PostgreSQL on Kubernetes.  
-  [Connect to PostgreSQL :material-arrow-right:](connect.md)
+  [Start integrating your application :material-arrow-right:](get-a-cluster.md)
 
 * **I'm deploying or operating the cluster**: I install, back up and maintain the database.  
   [Try the Operator :material-arrow-right:](quickstart.md)
