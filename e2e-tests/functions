@@ -1008,6 +1008,12 @@ function assert_configmap_data() {
 	fi
 }
 
+# pg_tde ships only in Percona Distribution for PostgreSQL 17 and later;
+# community images do not have it.
+function is_tde_supported() {
+	[[ ${PG_VER} -ge 17 && ${PG_DISTRIBUTION} != "community" ]]
+}
+
 function assert_tde_state() {
 	local cluster="$1"
 	local is_standby="${2:-false}"
