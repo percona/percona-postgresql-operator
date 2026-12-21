@@ -11,7 +11,7 @@
 
 ## Introduction
 
-[Percona Operator for PostgreSQL](https://docs.percona.com/percona-operator-for-postgresql/2.0/index.html) automates and simplifies deploying and managing open source PostgreSQL clusters on Kubernetes. It is based on [Postgres Operator](https://github.com/CrunchyData/postgres-operator) developed by Crunchy Data.
+[Percona Operator for PostgreSQL](https://docs.percona.com/percona-operator-for-postgresql/latest/index.html) automates and simplifies deploying and managing open source PostgreSQL clusters on Kubernetes. It is based on [Postgres Operator](https://github.com/CrunchyData/postgres-operator) developed by Crunchy Data.
 
 Whether you need to get a simple PostgreSQL cluster up and running, need to deploy a high availability, fault tolerant cluster in production, or are running your own database-as-a-service, the Operator provides the essential features you need to keep your clusters healthy:
 
@@ -29,15 +29,17 @@ While the Percona Operator is primarily managed through the command line, you ca
 
 Percona Operators are based on the [Operator SDK](https://github.com/operator-framework/operator-sdk) and leverage Kubernetes primitives to follow best CNCF practices.
 
-Learn more about [architecture and design decisions](https://docs.percona.com/percona-operator-for-postgresql/2.0/architecture.html).
+Learn more about [architecture and design decisions](https://docs.percona.com/percona-operator-for-postgresql/latest/architecture.html).
 
 # Documentation
 
-To learn more about the Operator, check the [Percona Operator for PostgreSQL documentation](https://docs.percona.com/percona-operator-for-postgresql/2.0/index.html). 
+To learn more about the Operator, check the [Percona Operator for PostgreSQL documentation](https://docs.percona.com/percona-operator-for-postgresql/latest/index.html).
+
+The documentation sources are in the [`docs/`](docs/) directory of this repository. To improve the docs, see the [Documentation Contribution Guide](CONTRIBUTING-documentation.md).
 
 ## Quickstart installation
 
-Ready to try out the Operator? Check the [Quickstart tutorial](https://docs.percona.com/percona-operator-for-postgresql/2.0/quickstart.html) for easy-to follow steps. 
+Ready to try out the Operator? Check the [Quickstart tutorial](https://docs.percona.com/percona-operator-for-postgresql/latest/quickstart.html) for easy-to follow steps. 
 
 Below is one of the ways to deploy the Operator using `kubectl`.
 
@@ -66,7 +68,7 @@ kubectl apply -f https://raw.githubusercontent.com/percona/percona-postgresql-op
 
 Percona welcomes and encourages community contributions to help improve Percona Operator for PostgreSQL.
 
-See the [Contribution Guide](CONTRIBUTING.md) on how you can contribute.
+See the [Contribution Guide](CONTRIBUTING.md) on how you can contribute. For documentation changes, see the [Documentation Contribution Guide](CONTRIBUTING-documentation.md).
 
 ## Roadmap
 
