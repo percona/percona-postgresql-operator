@@ -1,42 +1,77 @@
 #!/usr/bin/env bash
-# vim: set noexpandtab :
-set -eu
+set -euo pipefail
 
 push_trap_exit() {
 	local -a array
+
 	eval "array=($(trap -p EXIT))"
+
 	# shellcheck disable=SC2064
 	trap "$1;${array[2]-}" EXIT
 }
 
-# Store anything in a single temporary directory that gets cleaned up.
-TMPDIR=$(mktemp -d)
+wait_registry() {
+	local port="$1"
+
+	for _ in $(seq 1 30); do
+		if curl -fsSL "http://127.0.0.1:${port}/v2/" >/dev/null 2>&1; then
+			return 0
+		fi
+		sleep 1
+	done
+
+	echo "registry container did not become ready" >&2
+	return 1
+}
+
+TMPDIR="$(mktemp -d)"
 push_trap_exit "rm -rf '${TMPDIR}'"
 export TMPDIR
 
 validate_bundle_image() {
-	local container="$1" directory="$2"
-	directory=$(cd "${directory}" && pwd)
+	local container="$1"
+	local directory="$2"
+	local image
+	local port
+	local registry
 
-	# Start a local image registry.
-	local image port registry
-	registry=$(${container} run --detach --publish-all docker.io/library/registry:latest)
-	# https://github.com/containers/podman/issues/8524
-	push_trap_exit "echo -n 'Removing '; ${container} rm '${registry}'"
-	push_trap_exit "echo -n 'Stopping '; ${container} stop '${registry}'"
+	directory="$(cd "${directory}" && pwd)"
+	command -v curl >/dev/null 2>&1 || {
+		echo "curl is required" >&2
+		exit 1
+	}
 
-	port=$(${container} inspect "${registry}" \
-		--format='{{ (index .NetworkSettings.Ports "5000/tcp" 0).HostPort }}')
-	image="localhost:${port}/postgres-operator-bundle:latest"
+	export DOCKER_DEFAULT_PLATFORM="${DOCKER_DEFAULT_PLATFORM:-linux/amd64}"
 
-	# Build the bundle image and push it to the local registry.
-	${container} build --platform="${DOCKER_DEFAULT_PLATFORM:-linux/amd64}" -t "${image}" "${directory}"
-	${container} push "${image}"
+	registry="$(
+		"${container}" run \
+			--detach \
+			--publish-all \
+			docker.io/library/registry:2
+	)"
 
-	# Validate the bundle image in the local registry.
-	# https://olm.operatorframework.io/docs/tasks/creating-operator-bundle/#validating-your-bundle
-	opm alpha bundle validate --use-http --image-builder="${container}" \
-		--optional-validators='operatorhub,bundle-objects' \
+	push_trap_exit "echo -n 'Removing '; '${container}' rm '${registry}'"
+	push_trap_exit "echo -n 'Stopping '; '${container}' stop '${registry}'"
+
+	port="$(
+		"${container}" inspect "${registry}" \
+			--format='{{ (index .NetworkSettings.Ports "5000/tcp" 0).HostPort }}'
+	)"
+	wait_registry "${port}"
+
+	image="localhost:${port}/pg-operator-bundle:latest"
+
+	"${container}" build \
+		--platform="${DOCKER_DEFAULT_PLATFORM}" \
+		--tag "${image}" \
+		"${directory}"
+
+	"${container}" push "${image}"
+
+	opm alpha bundle validate \
+		--use-http \
+		--image-builder="${container}" \
+		--optional-validators="operatorhub,bundle-objects" \
 		--tag="${image}"
 }
 
