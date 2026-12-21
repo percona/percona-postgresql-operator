@@ -18,7 +18,9 @@ Options of list:
   -p, --platform NAME     apply platformSkips for the platform (gke, eks, aks, openshift, ...)
   -a, --arch ARCH         apply archSkips for the architecture (arm64)
   -u, --ubi UBI           apply ubiSkips for the UBI version of the images (ubi8, ubi9, ubi10)
-  -i, --image FLAVOR      apply imageSkips for the image flavor (official, postgis, custom, community);
+  -i, --image FLAVOR      apply imageGroups and imageSkips for the image flavor (official, postgis,
+                          custom, community); imageGroups of the suite keep only the tests of the
+                          flavor's groups;
                           a release pillar such as 16-postgis also sets --pg-version
   -v, --pg-version MAJOR  apply pgVersionSkips for the PostgreSQL major version
   -g, --group GROUP       only tests of the group; repeatable
@@ -65,7 +67,7 @@ cmd_list() {
 	if [[ -n $ubi && $(UBI="$ubi" yq '.ubiSkips | has(strenv(UBI))' "$TESTS_YAML") != true ]]; then
 		echo "warning: unknown UBI version '${ubi}', no UBI skips applied" >&2
 	fi
-	if [[ -n $image && $(IMAGE="$image" yq '.imageSkips | has(strenv(IMAGE))' "$TESTS_YAML") != true ]]; then
+	if [[ -n $image && $(IMAGE="$image" yq '(.imageSkips // {} | has(strenv(IMAGE))) or ([(.imageGroups // {})[] | has(strenv(IMAGE))] | any)' "$TESTS_YAML") != true ]]; then
 		echo "warning: unknown image flavor '${image}', no image skips applied" >&2
 	fi
 
@@ -78,13 +80,17 @@ cmd_list() {
 				+ (.ubiSkips[strenv(UBI)] // [])
 				+ (.imageSkips[strenv(IMAGE)] // [])
 				+ [(.pgVersionSkips // [])[] | select(.versions | any_c(tostring == strenv(PG_VERSION))) | .tests[]]
-				| map(.name)
-			) as $skip
+			) as $skips
+			| ($skips | map(select(.name != null) | .name)) as $skip
+			| ($skips | map(select(.group != null) | .group)) as $skip_groups
 			| (strenv(GROUPS_FILTER) | split(",")) as $groups
+			| (((.imageGroups // {})[strenv(SUITE)] // {})[strenv(IMAGE)] // []) as $image_groups
 			| .tests | to_entries | .[]
 			| select(.value.suites | any_c(. == strenv(SUITE)))
 			| select(.key as $name | $skip | any_c(. == $name) | not)
 			| select(strenv(GROUPS_FILTER) == "" or (.value.groups | any_c(. as $g | $groups | any_c(. == $g))))
+			| select(($image_groups | length) == 0 or (.value.groups | any_c(. as $g | $image_groups | any_c(. == $g))))
+			| select(.value.groups | any_c(. as $g | $skip_groups | any_c(. == $g)) | not)
 			| .key
 		' "$TESTS_YAML" | sort
 	)
@@ -118,6 +124,8 @@ cmd_check() {
 	local problems
 	problems=$(yq '
 		(.tests | keys) as $tests
+		| ([.tests[].groups[]] | unique) as $all_groups
+		| ([.tests[].suites[]] | unique) as $all_suites
 		| (
 			(.tests | to_entries | .[] | select(.value.suites == null) | .key + ": missing suites (use `suites: []` for a test no CI job runs)"),
 			(.tests | to_entries | .[] | select((.value.groups // []) | length == 0) | .key + ": missing groups"),
@@ -125,12 +133,22 @@ cmd_check() {
 			(.tests | to_entries | .[] | select((.value.operatorModes // []) | length == 0) | .key + ": missing operatorModes (cluster-wide, namespaced)"),
 			(.tests | to_entries | .[] | .key as $name | (.value.operatorModes // [])[] | select(. != "cluster-wide" and . != "namespaced") | $name + ": unknown operator mode " + .),
 			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {}), (.imageSkips // {})) | to_entries | .[] | .key as $where | .value[]
-				| select(.name == null or .reason == null) | $where + ": every skip needs a name and a reason: " + (. | to_json(0))),
+				| select(((.name == null) == (.group == null)) or .reason == null)
+				| $where + ": every skip needs a reason and either a name or a group: " + (. | to_json(0))),
 			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {}), (.imageSkips // {})) | to_entries | .[] | .key as $where | .value[]
-				| select(.name as $n | $tests | any_c(. == $n) | not) | $where + ": skips unknown test " + .name),
+				| select(.name != null and (.name as $n | $tests | any_c(. == $n) | not)) | $where + ": skips unknown test " + .name),
+			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {}), (.imageSkips // {})) | to_entries | .[] | .key as $where | .value[]
+				| select(.group != null and (.group as $g | $all_groups | any_c(. == $g) | not)) | $where + ": skips group " + .group + ", which no test has"),
+			((.imageGroups // {}) | to_entries | .[] | select(.key as $s | $all_suites | any_c(. == $s) | not) | "imageGroups: unknown suite " + .key),
+			((.imageGroups // {}) | to_entries | .[] | .key as $suite | (.value // {}) | to_entries | .[] | select((.value // []) | length == 0)
+				| "imageGroups: " + $suite + "." + .key + " needs at least one group"),
+			((.imageGroups // {}) | to_entries | .[] | .key as $suite | (.value // {}) | to_entries | .[] | .key as $flavor | (.value // [])[]
+				| select(. as $g | $all_groups | any_c(. == $g) | not) | "imageGroups: " + $suite + "." + $flavor + " lists group " + . + ", which no test has"),
 			((.pgVersionSkips // [])[] | select((.versions // []) | length == 0) | "pgVersionSkips: every entry needs versions: " + (. | to_json(0))),
-			((.pgVersionSkips // [])[] | .tests[] | select(.name == null or .reason == null) | "pgVersionSkips: every skip needs a name and a reason: " + (. | to_json(0))),
-			((.pgVersionSkips // [])[] | .tests[] | select(.name as $n | $tests | any_c(. == $n) | not) | "pgVersionSkips: skips unknown test " + .name)
+			((.pgVersionSkips // [])[] | .tests[] | select(((.name == null) == (.group == null)) or .reason == null)
+				| "pgVersionSkips: every skip needs a reason and either a name or a group: " + (. | to_json(0))),
+			((.pgVersionSkips // [])[] | .tests[] | select(.name != null and (.name as $n | $tests | any_c(. == $n) | not)) | "pgVersionSkips: skips unknown test " + .name),
+			((.pgVersionSkips // [])[] | .tests[] | select(.group != null and (.group as $g | $all_groups | any_c(. == $g) | not)) | "pgVersionSkips: skips group " + .group + ", which no test has")
 		)
 	' "$TESTS_YAML")
 	if [[ -n $problems ]]; then
