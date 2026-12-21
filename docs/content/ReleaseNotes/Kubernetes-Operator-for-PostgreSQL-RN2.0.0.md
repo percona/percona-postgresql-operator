@@ -17,7 +17,7 @@ consistent and vetted environment is key.
 !!! note
 
     Version 2.0.0 of the Percona Operator for PostgreSQL is a **tech preview release** and it is **not recommended for production environments.**
-    As of today, we recommend using [Percona Operator for PostgreSQL 1.x](https://docs.percona.com/percona-operator-for-postgresql/1.0/index.html), which is production-ready and contains everything you need to quickly and consistently deploy and scale PostgreSQL clusters in a Kubernetes-based environment, on-premises or in the cloud.
+    As of today, we recommend using Percona Operator for PostgreSQL 1.x, which is production-ready and contains everything you need to quickly and consistently deploy and scale PostgreSQL clusters in a Kubernetes-based environment, on-premises or in the cloud.
 
 The *Percona Operator for PostgreSQL 2.x* is based on the 5.x branch of the [Postgres Operator developed by Crunchy Data :octicons-link-external-16:](https://access.crunchydata.com/documentation/postgres-operator/latest/). Please see the main changes in this version below.
 
