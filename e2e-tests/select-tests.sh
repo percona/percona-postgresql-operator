@@ -18,6 +18,8 @@ Options of list:
   -p, --platform NAME     apply platformSkips for the platform (gke, eks, aks, openshift, ...)
   -a, --arch ARCH         apply archSkips for the architecture (arm64)
   -u, --ubi UBI           apply ubiSkips for the UBI version of the images (ubi8, ubi9, ubi10)
+  -i, --image FLAVOR      apply imageSkips for the image flavor (official, postgis, community);
+                          a release pillar such as 16-postgis also sets --pg-version
   -v, --pg-version MAJOR  apply pgVersionSkips for the PostgreSQL major version
   -g, --group GROUP       only tests of the group; repeatable
   -o, --format FORMAT     lines (default) or csv
@@ -25,18 +27,20 @@ Options of list:
 Examples:
   $(basename "$0") list --suite pr
   $(basename "$0") list --suite release --platform openshift --pg-version 16 --ubi ubi10
+  $(basename "$0") list --suite release --platform eks --image 17-postgis
   $(basename "$0") list --suite pr --group backup --group pitr --format csv
 EOF
 }
 
 cmd_list() {
-	local suite=pr platform="" arch="" ubi="" pg_version="" groups="" format=lines
+	local suite=pr platform="" arch="" ubi="" image="" pg_version="" groups="" format=lines
 	while [[ $# -gt 0 ]]; do
 		case "$1" in
 			-s | --suite) suite="$2"; shift 2 ;;
 			-p | --platform) platform="$2"; shift 2 ;;
 			-a | --arch) arch="$2"; shift 2 ;;
 			-u | --ubi) ubi="$(echo "$2" | tr '[:upper:]' '[:lower:]')"; [[ $ubi == ubi* ]] || ubi="ubi${ubi}"; shift 2 ;;
+			-i | --image) image="$(echo "$2" | tr '[:upper:]' '[:lower:]')"; shift 2 ;;
 			-v | --pg-version) pg_version="$2"; shift 2 ;;
 			-g | --group) groups="${groups:+${groups},}$2"; shift 2 ;;
 			-o | --format) format="$2"; shift 2 ;;
@@ -44,6 +48,12 @@ cmd_list() {
 			*) echo "unknown option: $1" >&2; usage >&2; exit 1 ;;
 		esac
 	done
+
+	# A release pillar: 16 (official images), 16-postgis, 16-community.
+	if [[ $image =~ ^([0-9]+)(-(.+))?$ ]]; then
+		pg_version="${pg_version:-${BASH_REMATCH[1]}}"
+		image="${BASH_REMATCH[3]:-official}"
+	fi
 
 	if [[ -z $(SUITE="$suite" yq '[.tests[].suites[]] | unique | .[] | select(. == strenv(SUITE))' "$TESTS_YAML") ]]; then
 		echo "unknown suite: ${suite}" >&2
@@ -55,14 +65,18 @@ cmd_list() {
 	if [[ -n $ubi && $(UBI="$ubi" yq '.ubiSkips | has(strenv(UBI))' "$TESTS_YAML") != true ]]; then
 		echo "warning: unknown UBI version '${ubi}', no UBI skips applied" >&2
 	fi
+	if [[ -n $image && $(IMAGE="$image" yq '.imageSkips | has(strenv(IMAGE))' "$TESTS_YAML") != true ]]; then
+		echo "warning: unknown image flavor '${image}', no image skips applied" >&2
+	fi
 
 	local tests
 	tests=$(
-		SUITE="$suite" PLATFORM="$platform" ARCH="$arch" UBI="$ubi" PG_VERSION="$pg_version" GROUPS_FILTER="$groups" yq '
+		SUITE="$suite" PLATFORM="$platform" ARCH="$arch" UBI="$ubi" IMAGE="$image" PG_VERSION="$pg_version" GROUPS_FILTER="$groups" yq '
 			(
 				(.platformSkips[strenv(PLATFORM)] // [])
 				+ (.archSkips[strenv(ARCH)] // [])
 				+ (.ubiSkips[strenv(UBI)] // [])
+				+ (.imageSkips[strenv(IMAGE)] // [])
 				+ [(.pgVersionSkips // [])[] | select(.versions | any_c(tostring == strenv(PG_VERSION))) | .tests[]]
 				| map(.name)
 			) as $skip
@@ -108,9 +122,9 @@ cmd_check() {
 			(.tests | to_entries | .[] | select(.value.suites == null) | .key + ": missing suites (use `suites: []` for a test no CI job runs)"),
 			(.tests | to_entries | .[] | select((.value.groups // []) | length == 0) | .key + ": missing groups"),
 			(.tests | to_entries | .[] | select(.value | keys | any_c(. != "suites" and . != "groups")) | .key + ": unknown keys, only suites and groups are allowed"),
-			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {})) | to_entries | .[] | .key as $where | .value[]
+			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {}), (.imageSkips // {})) | to_entries | .[] | .key as $where | .value[]
 				| select(.name == null or .reason == null) | $where + ": every skip needs a name and a reason: " + (. | to_json(0))),
-			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {})) | to_entries | .[] | .key as $where | .value[]
+			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {}), (.imageSkips // {})) | to_entries | .[] | .key as $where | .value[]
 				| select(.name as $n | $tests | any_c(. == $n) | not) | $where + ": skips unknown test " + .name),
 			((.pgVersionSkips // [])[] | select((.versions // []) | length == 0) | "pgVersionSkips: every entry needs versions: " + (. | to_json(0))),
 			((.pgVersionSkips // [])[] | .tests[] | select(.name == null or .reason == null) | "pgVersionSkips: every skip needs a name and a reason: " + (. | to_json(0))),
