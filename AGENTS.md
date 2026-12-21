@@ -1,4 +1,4 @@
-<!-- Last verified: 2026-11-03 -->
+<!-- Last verified: 2026-12-11 -->
 # Percona Operator for PostgreSQL: notes for coding agents
 
 Kubernetes operator (Go, controller-runtime) for PostgreSQL, built on
@@ -10,6 +10,7 @@ for a subtree live next to it:
 | Area | File |
 | ---- | ---- |
 | End-to-end tests (kuttl) | [`e2e-tests/AGENTS.md`](e2e-tests/AGENTS.md) |
+| Documentation | [`docs/AGENTS.md`](docs/AGENTS.md) |
 
 Contribution rules (CLA, Jira, branches, review) are in
 [`CONTRIBUTING.md`](CONTRIBUTING.md); this file does not repeat them.
@@ -120,3 +121,5 @@ Enforced by `.golangci.yaml`; the list here is what is easy to get wrong.
   Sources live in [`docs/content/`](docs/content/), MkDocs config in `docs/`.
   See [`CONTRIBUTING-documentation.md`](CONTRIBUTING-documentation.md).
 - CRD reference: `docs/content/references/crd.md` (excluded from the docs site build).
+- When a code change affects users, update the docs in the same pull request.
+  Follow [`docs/AGENTS.md`](docs/AGENTS.md).
