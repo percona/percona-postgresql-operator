@@ -2,21 +2,34 @@
 #   e2e-tests/select-tests.sh list --suite pr
 #   e2e-tests/select-tests.sh list --suite release --platform openshift --pg-version 16 --ubi ubi10
 #   e2e-tests/select-tests.sh list --suite release --platform eks --image 17-postgis
-#   e2e-tests/select-tests.sh list --suite pr --group backup --group pitr
+#   e2e-tests/select-tests.sh list --suite release --platform doks --image 18-custom --ubi ubi9
+#   e2e-tests/select-tests.sh list --suite pr --group backup --group pitr --format csv
 #   e2e-tests/select-tests.sh check
 # Every directory in e2e-tests/tests must be listed here; `check` fails otherwise.
 #
-# suites: pr, release, minikube, release-community
-#   pr         tests of the PR job (Jenkinsfile)
-#   release    tests of the release jobs on every platform
-#   minikube   tests of the minikube jobs
-#   release-community  tests of the jobs with PG_DISTRIBUTION=release-community images
-#   A test with `suites: []` is kept in the list but runs in no CI job.
-# groups: backup, chaos, core, extensions, major-upgrade, migration, monitoring, networking,
-#         pitr, replication, security, storage, tde, tls, upgrade, users
+# Every test has:
+#   suites         CI runs that include the test:
+#                    pr        tests of the PR job (Jenkinsfile)
+#                    release   tests of the release jobs on every platform
+#                    minikube  tests of the minikube jobs
+#                  A test with `suites: []` is kept in the list but runs in no CI job.
+#   groups         at least one of: backup, chaos, core, extensions, major-upgrade, migration,
+#                  monitoring, networking, pitr, postgis, replication, security, storage, tde,
+#                  tls, upgrade, users. `list --group` selects tests by group.
+#   operatorModes  operator deployments the test supports: cluster-wide, namespaced.
 #
-# Skips remove a test from every suite for one platform, architecture, UBI version, image
-# flavor or PostgreSQL major version. Each skip needs a reason.
+# Skips remove a test from every suite. Each skip needs a name and a reason. The option of
+# `list` that applies each kind:
+#   platformSkips   --platform NAME     Kubernetes platform: gke, eks, aks, openshift, rancher,
+#                                       minikube, doks
+#   archSkips       --arch ARCH         architecture of the nodes: arm64
+#   ubiSkips        --ubi UBI           UBI base of the PostgreSQL images: ubi8, ubi9, ubi10
+#   imageSkips      --image FLAVOR      image flavor: official, postgis, custom, community.
+#                                       Takes a release pillar too: 17 is official images of
+#                                       PostgreSQL 17, 17-postgis, 17-custom, 17-community;
+#                                       a pillar also sets --pg-version unless it is given.
+#   pgVersionSkips  --pg-version MAJOR  PostgreSQL major version: 14 to 19
+# Without the option, its skips are not applied.
 
 platformSkips:
   eks:
@@ -45,16 +58,42 @@ archSkips:
 # UBI base of the PostgreSQL images (see the _UBI* keys in e2e-tests/release_versions);
 # images without a suffix are ubi9.
 ubiSkips:
-  ubi8: []
+  ubi8:
+    - name: migration-from-crunchy-backup-restore
+      reason: migration from Crunchy is tested only on ubi9 (Crunchy does not have ubi8/ubi10 image)
+    - name: migration-from-crunchy-pv
+      reason: migration from Crunchy is tested only on ubi9 (Crunchy does not have ubi8/ubi10 image)
+    - name: migration-from-crunchy-standby
+      reason: migration from Crunchy is tested only on ubi9 (Crunchy does not have ubi8/ubi10 image)
   ubi9: []
-  ubi10: []
+  ubi10:
+    - name: migration-from-crunchy-backup-restore
+      reason: migration from Crunchy is tested only on ubi9 (Crunchy does not have ubi8/ubi10 image)
+    - name: migration-from-crunchy-pv
+      reason: migration from Crunchy is tested only on ubi9 (Crunchy does not have ubi8/ubi10 image)
+    - name: migration-from-crunchy-standby
+      reason: migration from Crunchy is tested only on ubi9 (Crunchy does not have ubi8/ubi10 image)
 
 # Image flavor of a release run: the PILLAR_VERSION suffix of the release jobs
-# (16 -> official, 16-postgis -> postgis, 16-release-community -> release-community).
+# (16 -> official, 16-postgis -> postgis, 16-community -> community). Custom images are
+# not in release_versions: pass --image custom (or 16-custom) for them.
 imageSkips:
   official: []
   postgis: []
-  release-community: []
+  custom:
+    - name: pg-tde
+      reason: custom images are tested without TDE
+    - name: pg-tde-wal-encrypt
+      reason: custom images are tested without TDE
+    - name: start-from-backup-tde
+      reason: custom images are tested without TDE
+  community:
+    - name: pg-tde
+      reason: community images do not ship pg_tde
+    - name: pg-tde-wal-encrypt
+      reason: community images do not ship pg_tde
+    - name: start-from-backup-tde
+      reason: community images do not ship pg_tde
 
 pgVersionSkips:
   - versions: [14, 15, 16]
@@ -65,6 +104,14 @@ pgVersionSkips:
         reason: pg_tde requires PostgreSQL 17+
       - name: start-from-backup-tde
         reason: pg_tde requires PostgreSQL 17+
+  - versions: [14]
+    tests:
+      - name: migration-from-crunchy-backup-restore
+        reason: Crunchy no longer supports PostgreSQL 14
+      - name: migration-from-crunchy-pv
+        reason: Crunchy no longer supports PostgreSQL 14
+      - name: migration-from-crunchy-standby
+        reason: Crunchy no longer supports PostgreSQL 14
   # A major upgrade test runs only for the version it upgrades to.
   - versions: [14, 16, 17, 18, 19]
     tests:
@@ -101,233 +148,291 @@ pgVersionSkips:
 
 tests:
   backup-enable-disable:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [backup]
+    operatorModes: [cluster-wide, namespaced]
 
   builtin-extensions:
-    suites: [pr, release, release-community, release-gis, smoke]
+    suites: [pr, release]
     groups: [extensions]
+    operatorModes: [cluster-wide, namespaced]
 
   cert-management-policy:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [tls]
+    operatorModes: [cluster-wide, namespaced]
 
   cert-manager-tls:
     suites: [pr, release]
     groups: [tls]
+    operatorModes: [cluster-wide, namespaced]
 
   custom-envs:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   custom-extensions:
-    suites: [pr, release, release-gis, smoke]
+    suites: [pr, release]
     groups: [extensions]
+    operatorModes: [cluster-wide, namespaced]
 
   custom-tls:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [tls]
+    operatorModes: [cluster-wide, namespaced]
 
   database-init-sql:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   demand-backup:
-    suites: [pr, release, minikube, release-community, release-gis, arm64, smoke]
+    suites: [pr, release, minikube]
     groups: [backup]
+    operatorModes: [cluster-wide, namespaced]
 
   demand-backup-offline-snapshot:
     suites: [pr, release]
     groups: [backup, storage]
+    operatorModes: [cluster-wide, namespaced]
 
   dynamic-configuration:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   extra-volumes:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [core, storage]
+    operatorModes: [cluster-wide, namespaced]
 
   finalizers:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   huge-pages:
     suites: [pr, release]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   init-deploy:
-    suites: [pr, release, minikube, release-community, release-gis, smoke]
+    suites: [pr, release, minikube]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   k8s-upgrade:
     suites: [release]
     groups: [upgrade]
+    operatorModes: [cluster-wide, namespaced]
 
   ldap:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [security, users]
+    operatorModes: [cluster-wide, namespaced]
 
   ldap-tls:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [security, tls, users]
+    operatorModes: [cluster-wide, namespaced]
 
   logcollection:
     suites: [pr, release]
     groups: [monitoring]
+    operatorModes: [cluster-wide, namespaced]
 
   logical-replica:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [replication]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-14-to-15:
-    suites: [pr, release, release-community, smoke]
+    suites: [pr, release]
     groups: [major-upgrade, upgrade]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-14-to-15-postgis:
-    suites: [release-gis]
-    groups: [major-upgrade, upgrade, extensions]
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade, extensions, postgis]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-15-to-16:
-    suites: [pr, release, release-community, smoke]
+    suites: [pr, release]
     groups: [major-upgrade, upgrade]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-15-to-16-postgis:
-    suites: [pr, release, release-community]
-    groups: [major-upgrade, upgrade, extensions]
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade, extensions, postgis]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-16-to-17:
-    suites: [pr, release, release-community, smoke]
+    suites: [pr, release]
     groups: [major-upgrade, upgrade]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-16-to-17-postgis:
-    suites: [pr, release, release-community]
-    groups: [major-upgrade, upgrade, extensions]
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade, extensions, postgis]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-17-to-18:
-    suites: [pr, release, release-community, smoke]
+    suites: [pr, release]
     groups: [major-upgrade, upgrade]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-17-to-18-postgis:
-    suites: [release-gis]
-    groups: [major-upgrade, upgrade, extensions]
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade, extensions, postgis]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-18-to-19:
-    suites: [pr, release, release-community, smoke]
+    suites: [pr, release]
     groups: [major-upgrade, upgrade]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-18-to-19-postgis:
-    suites: [release-gis]
-    groups: [major-upgrade, upgrade, extensions]
+    suites: [pr, release]
+    groups: [major-upgrade, upgrade, extensions, postgis]
+    operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-logical-replica:
     suites: [pr, release]
-    groups: [major-upgrade, upgrade, replication]
+    groups: [major-upgrade, upgrade, replication, postgis]
+    operatorModes: [cluster-wide, namespaced]
 
   migration-from-crunchy-backup-restore:
     suites: [pr, release]
     groups: [migration]
+    operatorModes: [cluster-wide, namespaced]
 
   migration-from-crunchy-pv:
     suites: [pr, release]
     groups: [migration]
+    operatorModes: [cluster-wide, namespaced]
 
   migration-from-crunchy-standby:
     suites: [pr, release]
     groups: [migration]
+    operatorModes: [cluster-wide, namespaced]
 
   monitoring:
     suites: [pr, release]
     groups: [monitoring]
+    operatorModes: [cluster-wide, namespaced]
 
   one-pod:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   operator-self-healing:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [chaos]
+    operatorModes: [cluster-wide, namespaced]
 
   operator-upgrade-cert-manager:
     suites: [pr, release]
-    groups: [upgrade, tls]
+    groups: [upgrade, tls, postgis]
+    operatorModes: [cluster-wide, namespaced]
 
   operator-upgrade-extensions:
     suites: [pr, release]
-    groups: [upgrade, extensions]
+    groups: [upgrade, extensions, postgis]
+    operatorModes: [cluster-wide, namespaced]
 
   pg-tde:
     suites: [pr, release]
     groups: [security, tde]
+    operatorModes: [cluster-wide, namespaced]
 
   pg-tde-wal-encrypt:
     suites: [pr, release]
     groups: [security, tde]
+    operatorModes: [cluster-wide, namespaced]
 
   pgbouncer:
-    suites: [pr, release, minikube, release-community, release-gis, smoke]
+    suites: [pr, release, minikube]
     groups: [networking]
+    operatorModes: [cluster-wide, namespaced]
 
   pitr:
-    suites: [pr, release, release-community, release-gis, smoke]
+    suites: [pr, release]
     groups: [backup, pitr]
+    operatorModes: [cluster-wide, namespaced]
 
   repo-host-autogrow:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [backup, storage]
+    operatorModes: [cluster-wide, namespaced]
 
   scaling:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   scheduled-backup:
     suites: [pr, release, minikube]
     groups: [backup]
+    operatorModes: [cluster-wide, namespaced]
 
   self-healing:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [chaos]
+    operatorModes: [cluster-wide, namespaced]
 
   sidecars:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   standby-pgbackrest:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [replication, backup]
+    operatorModes: [cluster-wide, namespaced]
 
   standby-streaming:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [replication]
+    operatorModes: [cluster-wide, namespaced]
 
   start-from-backup:
-    suites: [pr, release, minikube, release-community, release-gis, smoke]
+    suites: [pr, release, minikube]
     groups: [backup]
+    operatorModes: [cluster-wide, namespaced]
 
   start-from-backup-tde:
     suites: [release]
     groups: [backup, security, tde]
+    operatorModes: [cluster-wide, namespaced]
 
   start-from-volumes:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [backup, storage]
+    operatorModes: [cluster-wide, namespaced]
 
   tablespaces:
-    suites: [pr, release, release-community, release-gis]
+    suites: [pr, release]
     groups: [storage]
+    operatorModes: [cluster-wide, namespaced]
 
   telemetry-transfer:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [core]
+    operatorModes: [cluster-wide, namespaced]
 
   upgrade-consistency:
     suites: [pr, release, minikube]
     groups: [upgrade]
+    operatorModes: [cluster-wide, namespaced]
 
   upgrade-minor:
-    suites: [pr, release, minikube, release-community, release-gis, smoke]
+    suites: [pr, release, minikube]
     groups: [upgrade]
+    operatorModes: [cluster-wide, namespaced]
 
   users:
-    suites: [pr, release, minikube, release-community, release-gis]
+    suites: [pr, release, minikube]
     groups: [users]
+    operatorModes: [cluster-wide, namespaced]

@@ -18,7 +18,7 @@ Options of list:
   -p, --platform NAME     apply platformSkips for the platform (gke, eks, aks, openshift, ...)
   -a, --arch ARCH         apply archSkips for the architecture (arm64)
   -u, --ubi UBI           apply ubiSkips for the UBI version of the images (ubi8, ubi9, ubi10)
-  -i, --image FLAVOR      apply imageSkips for the image flavor (official, postgis, community);
+  -i, --image FLAVOR      apply imageSkips for the image flavor (official, postgis, custom, community);
                           a release pillar such as 16-postgis also sets --pg-version
   -v, --pg-version MAJOR  apply pgVersionSkips for the PostgreSQL major version
   -g, --group GROUP       only tests of the group; repeatable
@@ -121,7 +121,9 @@ cmd_check() {
 		| (
 			(.tests | to_entries | .[] | select(.value.suites == null) | .key + ": missing suites (use `suites: []` for a test no CI job runs)"),
 			(.tests | to_entries | .[] | select((.value.groups // []) | length == 0) | .key + ": missing groups"),
-			(.tests | to_entries | .[] | select(.value | keys | any_c(. != "suites" and . != "groups")) | .key + ": unknown keys, only suites and groups are allowed"),
+			(.tests | to_entries | .[] | select(.value | keys | any_c(. != "suites" and . != "groups" and . != "operatorModes")) | .key + ": unknown keys, only suites, groups and operatorModes are allowed"),
+			(.tests | to_entries | .[] | select((.value.operatorModes // []) | length == 0) | .key + ": missing operatorModes (cluster-wide, namespaced)"),
+			(.tests | to_entries | .[] | .key as $name | (.value.operatorModes // [])[] | select(. != "cluster-wide" and . != "namespaced") | $name + ": unknown operator mode " + .),
 			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {}), (.imageSkips // {})) | to_entries | .[] | .key as $where | .value[]
 				| select(.name == null or .reason == null) | $where + ": every skip needs a name and a reason: " + (. | to_json(0))),
 			(((.platformSkips // {}), (.archSkips // {}), (.ubiSkips // {}), (.imageSkips // {})) | to_entries | .[] | .key as $where | .value[]
