@@ -72,7 +72,7 @@ IMAGE_UPGRADE=percona/percona-distribution-postgresql-upgrade:19.0-18.7-17.12-16
 IMAGE_UPGRADE_UBI8=percona/percona-distribution-postgresql-upgrade:19.0-18.7-17.12-16.16-15.20-6-ubi8
 IMAGE_UPGRADE_UBI10=percona/percona-distribution-postgresql-upgrade:19.0-18.7-17.12-16.16-15.20-6-ubi10
 IMAGE_UPGRADE_UBI8_COMMUNITY=percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi8
-IMAGE_UPGRADE_UBI9_COMMUNITY=percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi9
+IMAGE_UPGRADE_UBI9_COMMUNITY=percona/percona-postgresql-operator:upgrade19.0-18.7-17.12-16.16-15.20-14.25-1-community-ubi9
 
 IMAGE_LOGCOLLECTOR=percona/fluentbit:5.2.2-1
 IMAGE_LOGCOLLECTOR_UBI10=percona/fluentbit:5.2.2-1-ubi10
