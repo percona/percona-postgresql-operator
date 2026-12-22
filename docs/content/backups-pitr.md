@@ -27,6 +27,22 @@ To make a point-in-time restore, you need the following:
 * All relevant WAL files successfully archived to the backup repository.
 * The `--type=time` and `--target` options in your restore configuration. You specify them either in the `PerconaPGRestore` object for in-place restore, or in the `dataSource` options in the target cluster's Custom Resource during a cluster clone.
 
+## Keep the WAL archive continuous
+
+Point-in-time recovery needs every WAL file between the base backup and the target time. If a WAL file is missing from the backup repository, restore cannot reach a time after that gap.
+
+Starting with version 3.1.2, PostgreSQL treats a failed pgBackRest archive push as a failure. PostgreSQL keeps the WAL segment in the data volume and retries the push. On version 3.1.1 and earlier, a failed push exited successfully when `spec.backups.trackLatestRestorableTime` was enabled. PostgreSQL then removed the segment, and `pg_stat_archiver.failed_count` stayed at 0.
+
+While the repository is unavailable, WAL files remain in the data volume. Monitor the following:
+
+* `failed_count` in the `pg_stat_archiver` view
+* The number of `.ready` files in `pg_wal/archive_status`
+* Usage of the data volume
+
+Size the data volume so WAL can accumulate during a repository outage. Fix archiving failures promptly so the volume does not fill.
+
+If the repository was unavailable while the cluster ran Operator 3.1.1 or earlier, take a new full backup after you upgrade to 3.1.2. WAL lost before the upgrade cannot be recovered. A new backup starts a complete archive again.
+
 ## Latest restorable time
 
 By default, the Operator tracks the latest restorable time for a backup. This behavior is controlled by the [backups.trackLatestRestorableTime](operator.md#backupstracklatestrestorabletime) Custom Resource option. 

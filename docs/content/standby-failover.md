@@ -192,7 +192,11 @@ To recover, move the cluster that you keep to a new repository path, create a fu
 
     !!! warning
 
-        Until the stanza exists in the new path, PostgreSQL still reports every WAL segment as archived, but the segments are not stored in any repository. A failure of the kept cluster in this time leaves you without those WAL files.
+        Until the stanza exists in the new path, archive-push fails and the WAL segments are not stored in any repository. Create the stanza immediately.
+
+        Starting with Operator 3.1.2, PostgreSQL keeps those segments and retries the push. Watch the data volume: WAL accumulates until archiving succeeds.
+
+        On Operator 3.1.1 and earlier, PostgreSQL reports every WAL segment as archived even though the segments are not stored. A failure of the kept cluster in this time leaves you without those WAL files.
 
 5. Push the current timeline history file of the kept cluster to the new path. The new path doesn't have it yet, and a standby that restores from this path needs it to follow the timeline of the kept cluster. Get the timeline number from the `TL` column of `patronictl list`. The history file name has eight digits, for example `00000002.history` for timeline 2. Replace `<version>` with your PostgreSQL major version:
 
