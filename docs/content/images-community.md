@@ -17,7 +17,7 @@ These pgBouncer and pgBackRest tags have no UBI suffix. Use them with UBI 8 or U
 
 ## PostgreSQL images by UBI
 
-PostgreSQL and the upgrade image include `-community-ubi9` or `-community-ubi8` in the tag. PostgreSQL 19 ships on UBI 9 only. Community images are not published for UBI 10. 
+PostgreSQL and the upgrade image include `-community-ubi9` or `-community-ubi8` in the tag. PostgreSQL 19 ships on UBI 9 only. The UBI 9 upgrade image includes PostgreSQL 19. The UBI 8 upgrade image covers PostgreSQL 14 through 18. Community images are not published for UBI 10. 
 
 === "UBI 9"
 
@@ -35,8 +35,8 @@ PostgreSQL and the upgrade image include `-community-ubi9` or `-community-ubi8` 
     | percona/percona-postgresql-operator:postgresql14.25-1-community-ubi9 (ARM64) | 3fda4bba13f4312d22427765f8f87c50d606be2e1e6734f17724006aa7ac4700 |
     | percona/percona-postgresql-operator:postgresql19.0-1-community-ubi9 (x86_64) | 7a3a3b633d65535d36b96d11ee4b230c81223f3416a851946e9598f0182daabf |
     | percona/percona-postgresql-operator:postgresql19.0-1-community-ubi9 (ARM64) | 49b84a78e2894493f69bd46eac451ef523b45dbab062d457ecf4761a95282ca6 |
-    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi9 (x86_64) | bacd512f82198b1d04119c3b683f3e7eadb03fbb5d5bcc654b1332f80edc4410 |
-    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi9 (ARM64) | 59d82ddcd0349e304ec437e4817a932824114d73fc9fede758c2e6f6d78891fe |
+    | percona/percona-postgresql-operator:upgrade19.0-18.7-17.12-16.16-15.20-14.25-1-community-ubi9 (x86_64) | 01611f8d06eed5786880dc3c859ae8cefc0d993f3c1cfee121b6d886bf533660 |
+    | percona/percona-postgresql-operator:upgrade19.0-18.7-17.12-16.16-15.20-14.25-1-community-ubi9 (ARM64) | 476cf33c3c7c3433cea7dff4c53bb152396f7134e90570894a04f56b79d010bf |
 
 === "UBI 8"
 
@@ -52,5 +52,5 @@ PostgreSQL and the upgrade image include `-community-ubi9` or `-community-ubi8` 
     | percona/percona-postgresql-operator:postgresql15.20-1-community-ubi8 (ARM64) | c85dbc83390625e786008438567844efbb3fd6a5346465b7e06e2bff9dc24519 |
     | percona/percona-postgresql-operator:postgresql14.25-1-community-ubi8 (x86_64) | 52d830ed6b88998ea49d70047582ba17983cd799f55e05018873f88126518776 |
     | percona/percona-postgresql-operator:postgresql14.25-1-community-ubi8 (ARM64) | 250b0d2bc59d07ea7195042fe9329308a210b190b62ff7fffcac2dbc1d442c9c |
-    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi8 (x86_64) | 18c3415ebd08edf50a03fa9589f50e10f2d6a4b5a359ed7f343ab4697b8759c8 |
-    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi8 (ARM64) | 8e76c9f22c73554eada3e3dff5da820aba44a1a89f85f3e9f45db920a97ed7e1 |
+    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi8 (x86_64) | 251808520b3cbc0bf9e42839f0ee34459b002bcfa47877e10bc5028525c9fc3f |
+    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi8 (ARM64) | a9fd999e0dca7e0fd55aa1cad6bf446b81611dd6be5a5a4dffb345cdb113164d |
