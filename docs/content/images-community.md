@@ -10,47 +10,47 @@ These pgBouncer and pgBackRest tags have no UBI suffix. Use them with UBI 8 or U
 
 | Image | Digest |
 |:------|:-------|
-| percona/percona-postgresql-operator:pgbouncer1.25.2-43-community (x86_64) | 0930231e5a4b0d1afff20cdc1d70e6345e01f024a7baaa49f9f38940b72dbfbe |
-| percona/percona-postgresql-operator:pgbouncer1.25.2-43-community (ARM64) | 5070b7bcc70df1736b5505f23f6da909b9132037deb4b068df170a822a5522e3 |
-| percona/percona-postgresql-operator:pgbackrest2.59.1-1-community (x86_64) | b9ebeb49c783538ed76754303d29a06c743bb72ddd397cc2bec55bfbd8a655b5 |
-| percona/percona-postgresql-operator:pgbackrest2.59.1-1-community (ARM64) | f7e9f16295f259c8d0af37f190e755908042d3a71a7da609064846099c8bab43 |
+| percona/percona-postgresql-operator:pgbouncer1.26.2-42-community (x86_64) | ed477427d59e37ffd9c4ed2b77c06c991eb74fc6af2743f4223e35f2f08019d8 |
+| percona/percona-postgresql-operator:pgbouncer1.26.2-42-community (ARM64) | b4614f48b6c2b89d18b5131cf411785561a0fd4c414d778eb1ddcad5b441d011 |
+| percona/percona-postgresql-operator:pgbackrest2.60.1-1-community (x86_64) | 2d172f205766e678e17e31fd8eda862ebac3fcf4ebd3dfee89374a7f8ef6da33 |
+| percona/percona-postgresql-operator:pgbackrest2.60.1-1-community (ARM64) | adaadeb671f9cb4b9ad22c816bdb960112741be152d98bd163a7ea4f119e46ba |
 
 ## PostgreSQL images by UBI
 
-PostgreSQL and the upgrade image include `-community-ubi9` or `-community-ubi8` in the tag. PostgreSQL 19 is a tech preview and ships on UBI 9 only. Community images are not published for UBI 10.
+PostgreSQL and the upgrade image include `-community-ubi9` or `-community-ubi8` in the tag. PostgreSQL 19 ships on UBI 9 only. Community images are not published for UBI 10. 
 
 === "UBI 9"
 
     | Image | Digest |
     |:------|:-------|
-    | percona/percona-postgresql-operator:postgresql18.6-1-community-ubi9 (x86_64) | cdd0654da7ee1ec2b9cfb5c4d9370101f31d967177095d21851179aac01c1b57 |
-    | percona/percona-postgresql-operator:postgresql18.6-1-community-ubi9 (ARM64) | 8d37579f58b5568f28bfd2bb0cbcf697c5600e597eb6fca1de9423cfd534c832 |
-    | percona/percona-postgresql-operator:postgresql17.11-1-community-ubi9 (x86_64) | c54d5889e89a05f7cbe0fa47e235672bede3494732c5aef915ce3ff895bf0c5c |
-    | percona/percona-postgresql-operator:postgresql17.11-1-community-ubi9 (ARM64) | 86d05cb82b7993cc44fc0a7753cf1d4497efcd68eff93729aead6ba69626a72d |
-    | percona/percona-postgresql-operator:postgresql16.15-1-community-ubi9 (x86_64) | b683894e6ebfa71e679557226a0b13a828bdd7a5e9ae8ed9edc9ed6e4d6dbc93 |
-    | percona/percona-postgresql-operator:postgresql16.15-1-community-ubi9 (ARM64) | 1c593b7565ef1aeaf476ac4b2652c1cf18781694aa822c325786288255b47747 |
-    | percona/percona-postgresql-operator:postgresql15.19-1-community-ubi9 (x86_64) | c011e946b0fb7759f485d06ff6401e0afa4fc08b1c92323cc36a355b22503e90 |
-    | percona/percona-postgresql-operator:postgresql15.19-1-community-ubi9 (ARM64) | a220533c0d97548667c6f9e76a732c960715f1ad0e47d13ac9be3584f389c397 |
-    | percona/percona-postgresql-operator:postgresql14.24-1-community-ubi9 (x86_64) | c0564bfaaf8a5e035d43ab943412fb57a6a9e409081f8615d4cb4a7a380c06fd |
-    | percona/percona-postgresql-operator:postgresql14.24-1-community-ubi9 (ARM64) | 5292b47abb4b24779d3b4a428b4670f98cdbac7886f6d3ad308ca3349d10d98b |
-    | percona/percona-postgresql-operator:postgresql19-1-community-ubi9 (x86_64) | 5c24ff3483f49455ca0629a4c5626cbe25d3d93298ef923bb159d90561e432dc |
-    | percona/percona-postgresql-operator:postgresql19-1-community-ubi9 (ARM64) | ec4f671a4bf07ab36bf77232c34f33d2eb034faee2c512068d4d5afd0943df02 |
-    | percona/percona-postgresql-operator:upgrade18.6-17.11-16.15-15.19-14.24-1-community-ubi9 (x86_64) | 5b9309a1e0837c5ba77d28341e4e4b1967633c9a45ee81c5a946df3f943bacf9 |
-    | percona/percona-postgresql-operator:upgrade18.6-17.11-16.15-15.19-14.24-1-community-ubi9 (ARM64) | dbe465c16cefd853d547c36a0f33a4ff192eb2fe4a33272c41b00f3c7bc53ef3 |
+    | percona/percona-postgresql-operator:postgresql18.7-1-community-ubi9 (x86_64) | 6058d18fffc55761d81eeaf5331da2fd130fda152a2866090a6469a1b56adb06 |
+    | percona/percona-postgresql-operator:postgresql18.7-1-community-ubi9 (ARM64) | b80b4b8b32144c4f577b6ad12e8e2f1d9231914024e89eece72a040cafa7ca48 |
+    | percona/percona-postgresql-operator:postgresql17.12-1-community-ubi9 (x86_64) | 65db679ff423e117c85dd4124ef7d24d093a3981ebb7bcefec98ccf00f714839 |
+    | percona/percona-postgresql-operator:postgresql17.12-1-community-ubi9 (ARM64) | e9465ba92be32e2ba044e6484917671c30d9e1edcfbcc0291666092ff6ac999d |
+    | percona/percona-postgresql-operator:postgresql16.16-1-community-ubi9 (x86_64) | eeba914be10f5d97ec65abcc8eb1a7d6e00667123c9aa9fefe953149b4296033 |
+    | percona/percona-postgresql-operator:postgresql16.16-1-community-ubi9 (ARM64) | 48acbd3c88c5bdaffd35216e13eb6dca3ecc34710c346c1ffe0d812b8c130e69 |
+    | percona/percona-postgresql-operator:postgresql15.20-1-community-ubi9 (x86_64) | e8fe9fbbfa5e790ba31fc79c739d29cfa9d445be2dda5cf5ed87687fe32a2177 |
+    | percona/percona-postgresql-operator:postgresql15.20-1-community-ubi9 (ARM64) | 6a2fc38a8b12c6116aa5b1538ab0682ca1c0bb253c3c65eca94d91dd499f5e8b |
+    | percona/percona-postgresql-operator:postgresql14.25-1-community-ubi9 (x86_64) | a519837914a2d0d1055d9d21d524fb8bc3a7cc577645e29b6cb645a7e8568f6e |
+    | percona/percona-postgresql-operator:postgresql14.25-1-community-ubi9 (ARM64) | 3fda4bba13f4312d22427765f8f87c50d606be2e1e6734f17724006aa7ac4700 |
+    | percona/percona-postgresql-operator:postgresql19.0-1-community-ubi9 (x86_64) | 7a3a3b633d65535d36b96d11ee4b230c81223f3416a851946e9598f0182daabf |
+    | percona/percona-postgresql-operator:postgresql19.0-1-community-ubi9 (ARM64) | 49b84a78e2894493f69bd46eac451ef523b45dbab062d457ecf4761a95282ca6 |
+    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi9 (x86_64) | bacd512f82198b1d04119c3b683f3e7eadb03fbb5d5bcc654b1332f80edc4410 |
+    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi9 (ARM64) | 59d82ddcd0349e304ec437e4817a932824114d73fc9fede758c2e6f6d78891fe |
 
 === "UBI 8"
 
     | Image | Digest |
     |:------|:-------|
-    | percona/percona-postgresql-operator:postgresql18.6-1-community-ubi8 (x86_64) | b63188a2eed41ff8d60d9857fff02eb306a6f8bc1db70119f7592bb18441d3d5 |
-    | percona/percona-postgresql-operator:postgresql18.6-1-community-ubi8 (ARM64) | eb3253b43c7def2a07a96476567e999ff5c1cd77331a7cd3d139dfdf4c87ad49 |
-    | percona/percona-postgresql-operator:postgresql17.11-1-community-ubi8 (x86_64) | 75bea07f021cdb1cee14f36a8552933bd689a51f3bccde3114e55db387032a3b |
-    | percona/percona-postgresql-operator:postgresql17.11-1-community-ubi8 (ARM64) | 60a3298140e24588c4424ca4491eb54afc2b64bd50e4c33106cb2740051f04c6 |
-    | percona/percona-postgresql-operator:postgresql16.15-1-community-ubi8 (x86_64) | ea566ac5465f33013a6ceb32aa35eda4ac205a735d62948b902550cddb56ceff |
-    | percona/percona-postgresql-operator:postgresql16.15-1-community-ubi8 (ARM64) | 5cd75496c59366d779984f3506c9e10cb534a048a875c17a4c972b924ab4aaac |
-    | percona/percona-postgresql-operator:postgresql15.19-1-community-ubi8 (x86_64) | 83b218b822e3b97cababc4e1e9ae4bdf606648b3a90506e48fe0f0db1faf3164 |
-    | percona/percona-postgresql-operator:postgresql15.19-1-community-ubi8 (ARM64) | e9bcb826bbe38a19756fb9a46efe5da4251ac4b24f0edc49b9a2cd2eb03a2b28 |
-    | percona/percona-postgresql-operator:postgresql14.24-1-community-ubi8 (x86_64) | d8cf1c4a3a4da50219aa3c4a7dcc3880e8e75a089c582fb2fe8bd4d0912184b5 |
-    | percona/percona-postgresql-operator:postgresql14.24-1-community-ubi8 (ARM64) | 40c15159e96e805301c5b069d2ba7aa29e800d3ca5f7d49831dda5cce45c9e70 |
-    | percona/percona-postgresql-operator:upgrade18.6-17.11-16.15-15.19-14.24-1-community-ubi8 (x86_64) | 1eabed961e7f83eaa05afaa4331218f8791f0e7b612300a0c127e8cfb64cde4e |
-    | percona/percona-postgresql-operator:upgrade18.6-17.11-16.15-15.19-14.24-1-community-ubi8 (ARM64) | a8e2c70637e78866680daba76f7467ea67d9e9d3b718f8a05eed3139d86d1e68 |
+    | percona/percona-postgresql-operator:postgresql18.7-1-community-ubi8 (x86_64) | d6fcc6ec52de6c480e94dc089116f0d9aefd860d19fce50428a4d4e5b10621c5 |
+    | percona/percona-postgresql-operator:postgresql18.7-1-community-ubi8 (ARM64) | e3360ae6516506432e7dc53e92d16d30a6639de60507a02d2e66890871d39aa5 |
+    | percona/percona-postgresql-operator:postgresql17.12-1-community-ubi8 (x86_64) | f80e170f3d20f7f86d0a8b726591340e508fdcea70a6f8b2a1ef73556ef947db |
+    | percona/percona-postgresql-operator:postgresql17.12-1-community-ubi8 (ARM64) | d990077bcd381a6846ab4fe5551318843101676977c1a7680ec64aed32b64a0c |
+    | percona/percona-postgresql-operator:postgresql16.16-1-community-ubi8 (x86_64) | 95a4adcb54d6234735d36fd36e7dfc6f1a65854a4866be5451543adee77243ed |
+    | percona/percona-postgresql-operator:postgresql16.16-1-community-ubi8 (ARM64) | 5eaa710fa7fcb820114ab9191948aa8c83fa5772c7a96df2fe9d2564dfe78d07 |
+    | percona/percona-postgresql-operator:postgresql15.20-1-community-ubi8 (x86_64) | 23fe97b31ceab7c97c0c55d4406dee42b706674e70b620c88dc6fd6358ab9f5a |
+    | percona/percona-postgresql-operator:postgresql15.20-1-community-ubi8 (ARM64) | c85dbc83390625e786008438567844efbb3fd6a5346465b7e06e2bff9dc24519 |
+    | percona/percona-postgresql-operator:postgresql14.25-1-community-ubi8 (x86_64) | 52d830ed6b88998ea49d70047582ba17983cd799f55e05018873f88126518776 |
+    | percona/percona-postgresql-operator:postgresql14.25-1-community-ubi8 (ARM64) | 250b0d2bc59d07ea7195042fe9329308a210b190b62ff7fffcac2dbc1d442c9c |
+    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi8 (x86_64) | 18c3415ebd08edf50a03fa9589f50e10f2d6a4b5a359ed7f343ab4697b8759c8 |
+    | percona/percona-postgresql-operator:upgrade18.7-17.12-16.16-15.20-14.25-1-community-ubi8 (ARM64) | 8e76c9f22c73554eada3e3dff5da820aba44a1a89f85f3e9f45db920a97ed7e1 |
