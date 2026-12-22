@@ -2,9 +2,17 @@
 
 [Get started with the Operator :material-arrow-right:](../quickstart.md){.md-button}
 
-This release includes fixes for security vulnerabilities, improved WAL segment handling when pgBackrest `archive_command` fails and updated images for Percona Distribution for PostgreSQL and PostgreSQL Community.
+This release includes fixes for security vulnerabilities in pgBouncer and Golang, improved WAL segment handling when pgBackrest `archive_command` fails and updated images for Percona Distribution for PostgreSQL and PostgreSQL Community.
 
 ## Release highlights
+
+### Update pgBouncer to 1.26.2
+
+This release ships pgBouncer version 1.26.2. That version fixes 10 security issues, CVE-2026-145678 through CVE-2026-145687 preventing an unauthenticated client to bypass authentication. 
+
+Percona Distribution uses pgBouncer 1.26.2-6. Community images use pgBouncer 1.26.2-42. Upgrade the Operator to pick up the new image. You do not need to change the cluster configuration.
+
+See the [pgBouncer changelog :octicons-link-external-16:](https://www.pgbouncer.org/changelog.html) for the full list of fixes.
 
 ### PostgreSQL 19 Community is generally available
 
