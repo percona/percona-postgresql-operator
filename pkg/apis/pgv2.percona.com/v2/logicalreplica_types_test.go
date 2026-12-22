@@ -226,7 +226,7 @@ func TestLogicalReplicasToCrunchy(t *testing.T) {
 			names[i] = user.Name
 		}
 		assert.Equal(t, []crunchyv1beta1.PostgresIdentifier{
-			"app", PostgresIdentifierOf(UserLogicalReplication),
+			"app", PostgresIdentifierOf(UserLogicalReplication), PostgresIdentifierOf(UserMCP),
 		}, names)
 	})
 
@@ -243,7 +243,7 @@ func TestLogicalReplicasToCrunchy(t *testing.T) {
 			names[i] = user.Name
 		}
 		assert.Equal(t, []crunchyv1beta1.PostgresIdentifier{
-			PostgresIdentifierOf(UserLogicalReplication),
+			PostgresIdentifierOf(UserLogicalReplication), PostgresIdentifierOf(UserMCP),
 		}, names)
 	})
 }
