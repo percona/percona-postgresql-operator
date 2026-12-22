@@ -925,6 +925,11 @@ type PerconaPGClusterStatus struct {
 	// +listMapKey=name
 	// +operator-sdk:csv:customresourcedefinitions:type=status
 	LogicalReplicas []LogicalReplicaStatus `json:"logicalReplicas,omitempty"`
+
+	// MCPRoleRevision identifies the role settings last applied to UserMCP on
+	// the current primary. The operator applies them again when it changes.
+	// +optional
+	MCPRoleRevision string `json:"mcpRoleRevision,omitempty"`
 }
 
 type StandbyStatus struct {

@@ -534,6 +534,8 @@ func (r *PGClusterReconciler) Reconcile(ctx context.Context, request reconcile.R
 		return reconcile.Result{}, errors.Wrap(err, "check patroni version from instance pods")
 	}
 
+	r.reconcileMCPRole(ctx, cr)
+
 	if err := r.reconcileOwnerRefMigrationStatus(ctx, cr); err != nil {
 		if errors.Is(err, errOwnerRefMigrationInProgress) {
 			return reconcile.Result{
