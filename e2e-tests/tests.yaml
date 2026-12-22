@@ -265,7 +265,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-14-to-15-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
@@ -275,7 +275,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-15-to-16-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
@@ -285,7 +285,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-16-to-17-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
@@ -295,7 +295,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-17-to-18-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
@@ -305,7 +305,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-18-to-19-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
