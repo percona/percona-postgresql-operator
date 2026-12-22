@@ -3,12 +3,17 @@
 package pgmcp
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/yaml"
 
 	v2 "github.com/percona/percona-postgresql-operator/v3/pkg/apis/pgv2.percona.com/v2"
 )
@@ -30,6 +35,26 @@ func validMCPDeployment(name string) *v2.PerconaPGMCPDeployment {
 }
 
 var _ = Describe("PerconaPGMCPDeployment validation", func() {
+	// deploy/mcp.yaml shows every option, most of them commented out. Both
+	// the example and the example with every option set must match the
+	// type exactly and pass the API server's validation.
+	DescribeTable("accepts deploy/mcp.yaml",
+		func(uncomment bool) {
+			data, err := os.ReadFile(filepath.Join("..", "..", "..", "deploy", "mcp.yaml"))
+			Expect(err).NotTo(HaveOccurred())
+			if uncomment {
+				data = regexp.MustCompile(`(?m)^#`).ReplaceAll(data, nil)
+			}
+
+			m := new(v2.PerconaPGMCPDeployment)
+			Expect(yaml.UnmarshalStrict(data, m)).To(Succeed())
+			m.Namespace = "default"
+			Expect(k8sClient.Create(ctx, m, client.DryRunAll)).To(Succeed())
+		},
+		Entry("as shipped", false),
+		Entry("with every option set", true),
+	)
+
 	It("accepts a minimal object and applies defaults", func() {
 		m := validMCPDeployment("minimal")
 		Expect(k8sClient.Create(ctx, m)).To(Succeed())
