@@ -1,0 +1,42 @@
+# Cluster-scoped rules for PerconaPGMCPDeployment, in the cluster-wide install
+# only. The operator checks at startup which of them it holds
+# (percona/controller/pgmcp/capabilities.go):
+# - namespaces: scope.namespaceSelector
+# - tokenreviews, clusterroles, clusterrolebindings: access.subjects. The
+#   operator creates the TokenReview ClusterRole and binds it to each server,
+#   so it must hold tokenreviews create itself.
+- op: add
+  path: /rules/-
+  value:
+    apiGroups:
+    - ''
+    resources:
+    - namespaces
+    verbs:
+    - get
+    - list
+    - watch
+- op: add
+  path: /rules/-
+  value:
+    apiGroups:
+    - authentication.k8s.io
+    resources:
+    - tokenreviews
+    verbs:
+    - create
+- op: add
+  path: /rules/-
+  value:
+    apiGroups:
+    - rbac.authorization.k8s.io
+    resources:
+    - clusterrolebindings
+    - clusterroles
+    verbs:
+    - create
+    - delete
+    - get
+    - list
+    - patch
+    - watch

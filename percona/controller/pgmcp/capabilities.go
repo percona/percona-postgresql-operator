@@ -30,12 +30,13 @@ var (
 		{group: "", resource: "namespaces", verbs: []string{"list", "watch"}},
 	}
 
-	// The operator reads ClusterRoles and ClusterRoleBindings through its
-	// cache, so it needs get, list and watch besides the writes.
+	// The operator writes with create and patch, and reads ClusterRoles and
+	// ClusterRoleBindings through its cache, which needs get, list and watch.
+	// These match config/rbac/cluster/mcp-cluster-rules.yaml.
 	bindTokenReviewChecks = []resourceCheck{
 		{group: "authentication.k8s.io", resource: "tokenreviews", verbs: []string{"create"}},
-		{group: "rbac.authorization.k8s.io", resource: "clusterroles", verbs: []string{"create", "update", "delete", "get", "list", "watch"}},
-		{group: "rbac.authorization.k8s.io", resource: "clusterrolebindings", verbs: []string{"create", "update", "delete", "get", "list", "watch"}},
+		{group: "rbac.authorization.k8s.io", resource: "clusterroles", verbs: []string{"create", "patch", "delete", "get", "list", "watch"}},
+		{group: "rbac.authorization.k8s.io", resource: "clusterrolebindings", verbs: []string{"create", "patch", "delete", "get", "list", "watch"}},
 	}
 )
 

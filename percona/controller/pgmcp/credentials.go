@@ -145,7 +145,7 @@ func (r *Reconciler) reconcileCredentials(
 	}
 
 	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: m.Namespace, Name: credentialsSecretName(m)}}
-	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, secret, func() error {
+	if _, err := controllerutil.CreateOrPatch(ctx, r.Client, secret, func() error {
 		secret.Labels = ownerLabels(m)
 		secret.Type = corev1.SecretTypeOpaque
 		secret.Data = buildCredentialsData(clusters, tokens, pmmToken, pmmCA)
