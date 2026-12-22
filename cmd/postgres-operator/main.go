@@ -42,6 +42,7 @@ import (
 	perconaController "github.com/percona/percona-postgresql-operator/v3/percona/controller"
 	"github.com/percona/percona-postgresql-operator/v3/percona/controller/pgbackup"
 	"github.com/percona/percona-postgresql-operator/v3/percona/controller/pgcluster"
+	"github.com/percona/percona-postgresql-operator/v3/percona/controller/pgmcp"
 	"github.com/percona/percona-postgresql-operator/v3/percona/controller/pgrestore"
 	perconaPGUpgrade "github.com/percona/percona-postgresql-operator/v3/percona/controller/pgupgrade"
 	"github.com/percona/percona-postgresql-operator/v3/percona/k8s"
@@ -216,11 +217,11 @@ func addControllersToManager(ctx context.Context, mgr manager.Manager) error {
 		Watchers:             registry.New(),
 	}
 
-	if namespaces, err := k8s.GetWatchNamespace(); err != nil {
+	watchNamespace, err := k8s.GetWatchNamespace()
+	if err != nil {
 		return errors.Wrap(err, "check if watching multi namespace")
-	} else {
-		pc.WatchNamespace = strings.Split(namespaces, ",")
 	}
+	pc.WatchNamespace = strings.Split(watchNamespace, ",")
 
 	if err := pc.SetupWithManager(ctx, mgr); err != nil {
 		return err
@@ -266,6 +267,10 @@ func addControllersToManager(ctx context.Context, mgr manager.Manager) error {
 		return err
 	}
 
+	if err := addMCPController(ctx, mgr, watchNamespace, openShift); err != nil {
+		return errors.Wrap(err, "unable to create PerconaPGMCPDeployment controller")
+	}
+
 	upgradeReconciler := &pgupgrade.PGUpgradeReconciler{
 		Client: mgr.GetClient(),
 		Owner:  "pgupgrade-controller",
@@ -294,6 +299,32 @@ func addControllersToManager(ctx context.Context, mgr manager.Manager) error {
 	}
 
 	return nil
+}
+
+// addMCPController registers the PerconaPGMCPDeployment controller. What
+// its RBAC allows is checked once, here: the cache has not started yet, so
+// the check uses a client of its own.
+func addMCPController(ctx context.Context, mgr manager.Manager, watchNamespace string, openShift bool) error {
+	cl, err := client.New(mgr.GetConfig(), client.Options{Scheme: mgr.GetScheme()})
+	if err != nil {
+		return errors.Wrap(err, "create client")
+	}
+	caps, err := pgmcp.DetectCapabilities(ctx, cl)
+	if err != nil {
+		return errors.Wrap(err, "detect capabilities")
+	}
+	logging.FromContext(ctx).Info("MCP capabilities",
+		"readNamespaces", caps.ReadNamespaces, "bindTokenReview", caps.BindTokenReview)
+
+	r := &pgmcp.Reconciler{
+		Client:       mgr.GetClient(),
+		APIReader:    mgr.GetAPIReader(),
+		Recorder:     mgr.GetEventRecorderFor(pgmcp.ControllerName), //nolint:staticcheck
+		Capabilities: caps,
+		Watch:        pgmcp.NewWatchScope(watchNamespace),
+		IsOpenShift:  openShift,
+	}
+	return r.SetupWithManager(mgr)
 }
 
 //+kubebuilder:rbac:groups="coordination.k8s.io",resources="leases",verbs={get,create,update}
