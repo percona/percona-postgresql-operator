@@ -513,13 +513,14 @@ pipeline {
                      sh """
                          mkdir -p $WORKSPACE/src/github.com/percona
                          ln -s $WORKSPACE $WORKSPACE/src/github.com/percona/percona-postgresql-operator
+                         GO_VERSION=\$(sed -n 's/^go //p' $WORKSPACE/go.mod)
                          sg docker -c "
                              docker run \
                                  --rm \
                                  -v $WORKSPACE/src/github.com/percona/percona-postgresql-operator:/go/src/github.com/percona/percona-postgresql-operator \
                                  -w /go/src/github.com/percona/percona-postgresql-operator \
                                  -e GO111MODULE=on \
-                                 golang:1.26.0 sh -c '
+                                 golang:\${GO_VERSION} sh -c '
                                      go install github.com/google/go-licenses@latest;
                                      /go/bin/go-licenses csv github.com/percona/percona-postgresql-operator/v3/cmd/postgres-operator \
                                          | cut -d , -f 3 \

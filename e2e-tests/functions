@@ -8,6 +8,61 @@ CHAOS_MESH_VER="2.5.1"
 test_name=$(basename "$(pwd)")
 source "${ROOT_REPO}/e2e-tests/vars.sh"
 
+# kubectl retries a call when the Kubernetes API server cannot be reached, for example
+# while GKE resizes the control plane of a zonal cluster (the API is down for a few
+# minutes). Only errors raised before the request reaches the API server are retried,
+# so a request is never sent twice. Any other error is returned at once, as before.
+# KUBECTL_API_RETRIES (default 18) and KUBECTL_API_RETRY_DELAY (default 10 s) tune it.
+
+function kubectl() {
+	# Keep the trace of the caller's line only: the retry loop would add noise to every call.
+	{
+		local shell_flags=$-
+		set +x
+	} 2>/dev/null
+
+	local stdin='' read_stdin='' err arg attempt=1 rc
+	local retries=${KUBECTL_API_RETRIES:-18} delay=${KUBECTL_API_RETRY_DELAY:-10}
+	local unreachable='The connection to the server .* was refused|dial tcp [^ ]+: connect: connection refused|Unable to connect to the server: dial tcp|TLS handshake timeout'
+	# A retry must send the same input again: keep stdin in memory (never on disk, it can
+	# hold secrets) when the call reads it and it is not a terminal.
+	[[ -t 0 ]] || for arg in "$@"; do
+		case "${arg}" in
+			- | --filename=- | -f- | -i | -it | -ti | --stdin | --stdin=true)
+				read_stdin=1
+				stdin=$(
+					cat
+					printf x
+				)
+				stdin=${stdin%x}
+				break
+				;;
+		esac
+	done
+
+	while true; do
+		rc=0
+		# stdout goes straight to the caller; stderr is kept to check it for API errors.
+		if [[ -n ${read_stdin} ]]; then
+			{ err=$(command kubectl "$@" < <(printf '%s' "${stdin}") 2>&1 >&3 3>&-); } 3>&1 || rc=$?
+		else
+			{ err=$(command kubectl "$@" 2>&1 >&3 3>&-); } 3>&1 || rc=$?
+		fi
+		[[ -n ${err} ]] && printf '%s\n' "${err}" >&2
+		if [[ ${rc} -eq 0 || ${attempt} -ge ${retries} ]] || ! grep -qE "${unreachable}" <<<"${err}"; then
+			break
+		fi
+		echo "kubectl: the API server is not reachable, retry ${attempt}/${retries} in ${delay}s" >&2
+		sleep "${delay}"
+		((attempt += 1))
+	done
+
+	{
+		[[ ${shell_flags} == *x* ]] && set -x
+		return "${rc}"
+	} 2>/dev/null
+}
+
 function init_temp_dir() {
 	rm -rf "$TEMP_DIR"
 	mkdir -p "$TEMP_DIR"
@@ -346,11 +401,41 @@ function wait_for_ready_containers() {
 	return 1
 }
 
+# Helm leaves the Crunchy CRDs behind. While they exist, the short name "postgrescluster" can resolve
+# to the Crunchy kind, and later tests on the same cluster fail to find their own objects.
+# Deleting a CRD deletes its objects in every namespace, so call it only from a test that runs
+# alone on its cluster (the migration-from-crunchy-* tests install the Crunchy operator and its
+# cluster-wide CRDs, so they never share a cluster).
+function delete_crunchy_crds() {
+	local crd
+	kubectl get crd -o name | grep '\.postgres-operator\.crunchydata\.com$' | while IFS= read -r crd; do
+		kubectl delete --ignore-not-found "${crd}" || true
+	done || true
+}
+
 function destroy_operator() {
 	kubectl -n "${OPERATOR_NS:-$NAMESPACE}" delete deployment percona-postgresql-operator --force --grace-period=0 || true
 	if [[ $OPERATOR_NS ]]; then
 		kubectl delete namespace $OPERATOR_NS --force --grace-period=0 --ignore-not-found || true
 	fi
+	release_deleting_objects
+}
+
+# Objects that are being deleted wait for the operator to remove their finalizers. Without an
+# operator they keep the test namespace in Terminating until kuttl gives up and fails the test.
+# Only objects that already have a deletionTimestamp are touched, so tests that restart the
+# operator in the middle keep their finalizers.
+function release_deleting_objects() {
+	local kind name
+	for kind in perconapgclusters.pgv2.percona.com postgresclusters.upstream.pgv2.percona.com \
+		perconapgbackups.pgv2.percona.com perconapgrestores.pgv2.percona.com; do
+		kubectl -n "${NAMESPACE}" get "$kind" -o json 2>/dev/null \
+			| jq -r '.items[] | select(.metadata.deletionTimestamp and ((.metadata.finalizers // []) | length > 0)) | .metadata.name' \
+			| while IFS= read -r name; do
+				echo "Removing finalizers from $kind/$name: it is being deleted and the operator is gone"
+				kubectl -n "${NAMESPACE}" patch "$kind" "$name" --type=merge -p '{"metadata":{"finalizers":[]}}' || true
+			done
+	done
 }
 
 function get_operator_pod() {
@@ -649,12 +734,13 @@ function get_cr() {
 		.spec.pmm.secret = "'${cr_name}'-pmm-secret" |
 		.spec.pmm.customClusterName = "'${cr_name}'-pmm-custom-name" |
 		.spec.pmm.postgresParams = "--environment=dev-postgres"
-	' "${crs[@]}" >"$TEMP_DIR/cr.yaml"
-
-	$sed -i "s|<repo-path>|$repo_path|g" "$TEMP_DIR/cr.yaml"
-	$sed -i "s|<source-path>|$source_path|g" "$TEMP_DIR/cr.yaml"
-	$sed -i "s|<bucket>|$BUCKET|g" "$TEMP_DIR/cr.yaml"
-	$sed -i "s|<image>|$IMAGE|g" "$TEMP_DIR/cr.yaml"
+	' "${crs[@]}" \
+		| $sed \
+			-e "s|<repo-path>|$repo_path|g" \
+			-e "s|<source-path>|$source_path|g" \
+			-e "s|<bucket>|$BUCKET|g" \
+			-e "s|<image>|$IMAGE|g" \
+			>"$TEMP_DIR/cr.yaml"
 
 	if [[ ${PLATFORM} == "openshift" ]]; then
 		yq eval -i '.spec.openshift = true' "$TEMP_DIR/cr.yaml"
@@ -707,7 +793,7 @@ function assert_pg_tde_key_info_uid() {
 	local cluster=${2}
 
 	local uid
-	uid=$(kubectl -n "${NAMESPACE}" get postgrescluster "${cluster}" -o jsonpath='{.metadata.uid}')
+	uid=$(kubectl -n "${NAMESPACE}" get postgresclusters.upstream.pgv2.percona.com "${cluster}" -o jsonpath='{.metadata.uid}')
 
 	echo "Showing TDE key info"
 	local key_info
@@ -856,16 +942,14 @@ function get_service_ip() {
 function get_version_images() {
 	local cr_version="$1"
 	local component="$2"
+	local image_suffix="$3"
 	local release_versions_file="${TEMP_DIR}/release_version_${cr_version}"
 
 	if [[ ! -f $release_versions_file ]]; then
 		curl -s "https://raw.githubusercontent.com/percona/percona-postgresql-operator/refs/tags/v${cr_version}/e2e-tests/release_versions" >$release_versions_file
 	fi
 
-	# Match the exact key (IMAGE_POSTGRESQL18=, IMAGE_OPERATOR=). A substring
-	# grep also hits IMAGE_POSTGRESQL18_UBI* / *_COMMUNITY, and OPERATOR matches
-	# every value that contains percona-postgresql-operator.
-	grep -E "^IMAGE_${component}=" "$release_versions_file" | cut -d'=' -f2
+	grep -E "^IMAGE_${component}${image_suffix}=" "$release_versions_file" | cut -d'=' -f2
 }
 
 function get_release_image() {
@@ -1883,10 +1967,16 @@ function destroy_cert_manager() {
 	fi
 
 	helm uninstall cert-manager -n cert-manager >/dev/null 2>&1 || :
-	kubectl get crd -o name | grep 'cert-manager.io' | xargs -r kubectl delete 2>&1 || :
-	kubectl get mutatingwebhookconfiguration -o name | grep 'cert-manager' | xargs kubectl delete >/dev/null 2>&1 || :
-	kubectl get validatingwebhookconfiguration -o name | grep 'cert-manager' | xargs kubectl delete >/dev/null 2>&1 || :
-	kubectl get clusterrole,clusterrolebinding -o name | grep 'cert-manager' | xargs -r kubectl delete 2>&1 || :
+	local object
+	kubectl get crd -o name | grep 'cert-manager.io' | while IFS= read -r object; do
+		kubectl delete "${object}" 2>&1 || :
+	done || :
+	kubectl get mutatingwebhookconfiguration,validatingwebhookconfiguration -o name | grep 'cert-manager' | while IFS= read -r object; do
+		kubectl delete "${object}" >/dev/null 2>&1 || :
+	done || :
+	kubectl get clusterrole,clusterrolebinding -o name | grep 'cert-manager' | while IFS= read -r object; do
+		kubectl delete "${object}" 2>&1 || :
+	done || :
 	kubectl delete namespace cert-manager --grace-period=0 --force=true --ignore-not-found >/dev/null 2>&1 || :
 }
 
@@ -2973,11 +3063,53 @@ check_logs_for_errors() {
 	return $fail
 }
 
+# kms_namespace prints the namespace of a KMS provider: vault or openbao.
+function kms_namespace() {
+	local provider=${1:-vault}
+
+	case ${provider} in
+		vault | openbao)
+			echo "${provider}"
+			;;
+		*)
+			echo "unknown KMS provider: ${provider}" >&2
+			return 1
+			;;
+	esac
+}
+
+# kms_cli runs the vault or bao CLI in the server pod with the given token.
+function kms_cli() {
+	local provider=$1
+	local name=$2
+	local token=$3
+	shift 3
+
+	local namespace
+	namespace=$(kms_namespace "${provider}")
+	local cli=vault
+	if [[ ${provider} == "openbao" ]]; then
+		cli=bao
+	fi
+
+	kubectl -n "${namespace}" exec -i "${name}-0" -- \
+		env VAULT_TOKEN="${token}" BAO_TOKEN="${token}" \
+		VAULT_SKIP_VERIFY=true BAO_SKIP_VERIFY=true \
+		"${cli}" "$@"
+}
+
+# kms_token prints the root token from the secret start_vault created.
+function kms_token() {
+	local secret_name=${1:-vault-secret}
+
+	kubectl -n "${NAMESPACE}" get secret "${secret_name}" -o jsonpath='{.data.token}' | base64 -d
+}
+
 function vault_tls() {
 	local name=${1:-vault-service}
 	local tmp_dir=$2
+	local vault_namespace=${3:-vault}
 
-	local vault_namespace="vault"
 	local service=$name
 	local secret_name=$name
 	local csr_name=vault-csr-${name}
@@ -3027,48 +3159,69 @@ function vault_tls() {
 		--from-file=vault.ca=${tmp_dir}/vault.ca
 }
 
+# start_vault installs Vault (provider "vault", the default) or OpenBao
+# ("openbao"), enables KV v2 at "tde" and stores the root token and CA in
+# vault-secret.
 function start_vault() {
 	local name=${1:-vault-service}
 	local protocol=${2:-http}
+	local provider=${3:-vault}
 	local platform=kubernetes
-	local tmp_dir=$(mktemp -d)
-	local vault_namespace="vault"
+	local openshift=false
+	local tmp_dir
+	tmp_dir=$(mktemp -d)
+	local vault_namespace
+	vault_namespace=$(kms_namespace "${provider}")
 
 	if [[ ${PLATFORM} == "openshift" ]]; then
 		platform=openshift
+		openshift=true
 		oc patch clusterrole system:auth-delegator --type='json' -p '[{"op":"add","path":"/rules/-", "value":{"apiGroups":["security.openshift.io"], "attributeRestrictions":null, "resourceNames": ["privileged"], "resources":["securitycontextconstraints"],"verbs":["use"]}}]'
 	fi
 
-	stop_vault "$name" || :
+	stop_vault "$name" "$provider" || :
 	create_namespace "$vault_namespace" || :
-	helm repo add hashicorp https://helm.releases.hashicorp.com
 
-	echo "install Vault $name"
-	local values_file="${tmp_dir}/vault.values.yaml"
-	local values_template="${TESTS_CONFIG_DIR}/vault-values-no-tls.yaml"
-
+	local chart chart_version
 	local -a vault_arch_args
 	helm_arch_args vault_arch_args "server."
-	helm_arch_args vault_arch_args "injector."
+	case ${provider} in
+		vault)
+			helm repo add hashicorp https://helm.releases.hashicorp.com
+			chart=hashicorp/vault
+			chart_version=${VAULT_VER}
+			helm_arch_args vault_arch_args "injector."
+			;;
+		openbao)
+			helm repo add openbao https://openbao.github.io/openbao-helm
+			chart=openbao/openbao
+			chart_version=${OPENBAO_VER}
+			;;
+	esac
+
+	echo "install ${provider} $name"
+	local values_file="${tmp_dir}/vault.values.yaml"
+	local values_template="${TESTS_CONFIG_DIR}/${provider}-values-no-tls.yaml"
 
 	if [[ ${protocol} == "https" ]]; then
-		vault_tls "${name}" "${tmp_dir}"
-		values_template="${TESTS_CONFIG_DIR}/vault-values-tls.yaml"
+		vault_tls "${name}" "${tmp_dir}" "${vault_namespace}"
+		values_template="${TESTS_CONFIG_DIR}/${provider}-values-tls.yaml"
 	fi
 
 	sed \
 		-e "s/<name>/${name}/g" \
 		-e "s/<platform>/${platform}/g" \
+		-e "s/<openshift>/${openshift}/g" \
 		"${values_template}" >"${values_file}"
 
-	helm install $name hashicorp/vault \
+	helm install "$name" "$chart" \
 		--disable-openapi-validation \
-		--version $VAULT_VER \
+		--version "$chart_version" \
 		--namespace "$vault_namespace" \
 		--values "${values_file}" \
 		"${vault_arch_args[@]}"
 
-	if [[ ${PLATFORM} == "openshift" ]]; then
+	if [[ ${PLATFORM} == "openshift" && ${provider} == "vault" ]]; then
 		oc patch clusterrole $name-agent-injector-clusterrole --type='json' -p '[{"op":"add","path":"/rules/-", "value":{"apiGroups":["security.openshift.io"], "attributeRestrictions":null, "resourceNames": ["privileged"], "resources":["securitycontextconstraints"],"verbs":["use"]}}]'
 		oc adm policy add-scc-to-user privileged $name-agent-injector
 	fi
@@ -3088,26 +3241,35 @@ function start_vault() {
 		fi
 	done
 
-	kubectl -n ${vault_namespace} exec -it $name-0 -- vault operator init -tls-skip-verify -key-shares=1 -key-threshold=1 -format=json >"$tmp_dir/$name"
-	local unsealKey=$(jq -r ".unseal_keys_b64[]" <"$tmp_dir/$name")
-	local token=$(jq -r ".root_token" <"$tmp_dir/$name")
-	sleep 10
+	kms_cli "$provider" "$name" "" operator init -key-shares=1 -key-threshold=1 -format=json >"$tmp_dir/$name"
+	local unsealKey token
+	unsealKey=$(jq -r ".unseal_keys_b64[]" <"$tmp_dir/$name")
+	token=$(jq -r ".root_token" <"$tmp_dir/$name")
 
-	kubectl -n ${vault_namespace} exec -it $name-0 -- vault operator unseal -tls-skip-verify "$unsealKey"
-	kubectl -n ${vault_namespace} exec -it $name-0 -- \
-		sh -c "export VAULT_TOKEN=$token && export VAULT_LOG_LEVEL=trace \
-                && vault secrets enable --version=2 -path=tde kv \
-                && vault audit enable file file_path=/vault/vault-audit.log"
-	sleep 10
+	kms_cli "$provider" "$name" "" operator unseal "$unsealKey"
+	retry 30 2 kms_cli "$provider" "$name" "" status >/dev/null
 
+	kms_cli "$provider" "$name" "$token" secrets enable -version=2 -path=tde kv
+	retry 30 2 kms_cli "$provider" "$name" "$token" read tde/config >/dev/null
+	if [[ ${provider} == "vault" ]]; then
+		# OpenBao only accepts audit devices from its configuration file
+		kms_cli "$provider" "$name" "$token" audit enable file file_path=/vault/vault-audit.log
+	fi
+
+	local -a ca_args
+	if [[ ${protocol} == "https" ]]; then
+		ca_args=(--from-file=ca.crt="${tmp_dir}/vault.ca")
+	fi
 	kubectl -n "$NAMESPACE" create secret generic vault-secret \
-		--from-literal=token=${token} \
-		--from-file=ca.crt=${tmp_dir}/vault.ca
+		--from-literal=token="${token}" \
+		"${ca_args[@]}"
 }
 
 function stop_vault() {
 	local name=${1:-vault-service}
-	local vault_namespace="vault"
+	local provider=${2:-vault}
+	local vault_namespace
+	vault_namespace=$(kms_namespace "${provider}")
 
 	helm uninstall "$name" --namespace "$vault_namespace" || :
 	kubectl delete csr "vault-csr-${name}" --ignore-not-found || :

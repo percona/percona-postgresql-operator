@@ -92,7 +92,7 @@ if [[ $PG_DISTRIBUTION == "community" ]]; then
 	export IMAGE_BACKREST=${IMAGE_BACKREST:-"${IMAGE_BASE}:main-pgbackrest-community"}
 	export IMAGE_UPGRADE=${IMAGE_UPGRADE:-"${IMAGE_BASE}:main-upgrade-community"}
 else
-	export IMAGE_PGBOUNCER=${IMAGE_PGBOUNCER:-"percona/percona-pgbouncer:1.25.2-8"}
+	export IMAGE_PGBOUNCER=${IMAGE_PGBOUNCER:-"percona/percona-pgbouncer:latest"}
 	export IMAGE_POSTGRESQL=${IMAGE_POSTGRESQL:-"percona/percona-distribution-postgresql:$PG_VER"}
 	export IMAGE_BACKREST=${IMAGE_BACKREST:-"percona/percona-pgbackrest:latest"}
 	export IMAGE_UPGRADE=${IMAGE_UPGRADE:-"percona/percona-distribution-postgresql-upgrade:19-18-17-16-15"}
@@ -109,6 +109,7 @@ export CPGO_VERSION=${CPGO_VERSION:-"5.8.7"}
 export CPGO_MAX_PG_VER=${CPGO_MAX_PG_VER:-"18"}
 export SEAWEEDFS_VER="${SEAWEEDFS_VER:-"4.47.0"}"
 export VAULT_VER="0.32.0"
+export OPENBAO_VER="0.30.8"
 export IMAGE_AWS_CLI=${IMAGE_AWS_CLI:-"docker.io/amazon/aws-cli:2.34.60"}
 
 # Add 'docker.io' for images that are provided without registry

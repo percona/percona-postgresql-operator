@@ -1,0 +1,47 @@
+name: Docs production branch
+# On a release tag vX.Y.Z, create the production branch security/X.Y.Z from the tag, unless it
+# already exists. The same branch is used by the security build. Then start
+# "Docs build publish PR" for it. Nothing is published until the docs team merges
+# the resulting pull request to the publish branch.
+#
+# Pushes made with GITHUB_TOKEN don't start other workflows, so this workflow starts the
+# build itself with workflow_dispatch. It also does that when the branch already exists,
+# because whoever created it may have used GITHUB_TOKEN too.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v3.2.0
+        required: true
+permissions:
+  contents: write
+  actions: write
+jobs:
+  branch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Create docs branch and start the build
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          RELEASE=$(grep '^release:' docs/variables.yml | awk '{print $2}')
+          if [ "$RELEASE" != "$VERSION" ]; then
+            echo "::error::Tag $TAG has release: $RELEASE in docs/variables.yml. Bump it on main, then create security/$VERSION by hand from the tag plus that commit."
+            exit 1
+          fi
+          if git ls-remote --exit-code --heads origin "security/$VERSION" >/dev/null; then
+            echo "security/$VERSION already exists." >> "$GITHUB_STEP_SUMMARY"
+          else
+            git push origin "HEAD:refs/heads/security/$VERSION"
+            echo "Created security/$VERSION from $TAG." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          gh workflow run docs-build.yml --ref main -f branch="security/$VERSION"
+          echo "Started Docs build publish PR for security/$VERSION." >> "$GITHUB_STEP_SUMMARY"
