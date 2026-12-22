@@ -112,7 +112,7 @@ Replace `init-deploy` with the name of the test you want to run.
 
 #### E2e tests on a pull request
 
-Jenkins runs the `pr` suite of `e2e-tests/tests.yaml` on GKE for every PR push (`e2e-tests/select-tests.sh list --suite pr --platform gke` prints the list).
+Jenkins runs the `pr` suite of `e2e-tests/tests.yaml` on GKE for every PR push (`e2e-tests/select-tests.sh list --suite pr --platform gke` prints the list). A PR that changes only paths listed in `.e2eignore` (documentation, README and similar) runs no e2e tests, and its check stays green.
 
 A repository collaborator can choose what runs with a PR comment. Jenkins starts a build for the comment within seconds; comments from other users are ignored.
 
@@ -126,6 +126,7 @@ A repository collaborator can choose what runs with a PR comment. Jenkins starts
 Rules:
 
 - Only the first line of the comment counts, and it must start with the command. Text on the next lines is ignored.
+- Some names are both a test and a group (`monitoring`, `pitr`, `users`): `/run pitr` runs one test, `/run group=pitr` runs the group.
 - A malformed comment (for example `/run Init-Deploy` or `/retest init-deploy`) starts nothing and gets no reply. A test or group name that is not in the PR suite gets a reply on the PR and starts no tests.
 - A new build stops the build still running on the same PR. Use `/retest` afterwards to run what is left.
 - Editing a command comment starts a new build.
