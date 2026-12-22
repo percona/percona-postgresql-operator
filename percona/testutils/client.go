@@ -21,6 +21,8 @@ func BuildFakeClient(initObjs ...client.Object) client.Client {
 		new(pgv3.PerconaPGRestoreList),
 		new(pgv3.PerconaPGUpgrade),
 		new(pgv3.PerconaPGUpgradeList),
+		new(pgv3.PerconaPGMCPDeployment),
+		new(pgv3.PerconaPGMCPDeploymentList),
 	}
 
 	crunchyTypes := []runtime.Object{
