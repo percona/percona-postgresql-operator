@@ -637,7 +637,7 @@ Do this step before you point applications to `cluster1`. The WAL that `cluster1
       pgbackrest --stanza=db stanza-create
     ```
 
-    Until the stanza exists, WAL archiving to the new path fails. Starting with Operator 3.1.2, `pg_stat_archiver.failed_count` increases, and PostgreSQL keeps the WAL files until the push succeeds. On Operator 3.1.1 and earlier, `pg_stat_archiver` doesn't show these failures, so don't use it to check archiving.
+    Until the stanza exists, WAL archiving to the new path fails. Starting with Operator 3.1.2, `pg_stat_archiver.failed_count` increases, and PostgreSQL keeps the WAL files until the push succeeds. On Operator 3.1.1 and earlier with `trackLatestRestorableTime` enabled, which is the default, `pg_stat_archiver` doesn't show these failures, so don't use it to check archiving.
 
 4. Wait until the repository host Pod also has the new path. Backups run from this Pod, and it gets the new configuration up to a minute later than the primary:
 
@@ -867,9 +867,9 @@ To roll back, do the following:
 
     Continue only if the output ends with `is in the repository`. If it ends with the error, WAL archiving on `cluster1` failed, and the writes in this file and the files before it would be lost after the rollback.
 
-    Starting with Operator 3.1.2, `pg_stat_archiver.failed_count` increases when an upload fails, and PostgreSQL retries the WAL files after you fix the cause. On Operator 3.1.1 and earlier, `pg_stat_archiver` reports WAL files as archived even when the upload failed. Don't rely on it to check archiving on those versions.
+    Starting with Operator 3.1.2, `pg_stat_archiver.failed_count` increases when an upload fails, and PostgreSQL retries the WAL files after you fix the cause. On Operator 3.1.1 and earlier with `trackLatestRestorableTime` enabled (default), `pg_stat_archiver` reports WAL files as archived even when the upload failed. Don't rely on it to check archiving on those versions. With tracking disabled, it reports the failures, and PostgreSQL retries the WAL files after you fix the cause.
 
-    On Operator 3.1.1 and earlier, fixing the cause, for example wrong storage credentials, isn't enough: PostgreSQL doesn't retry WAL files that the failed archive command reported as archived. If the files are still in the `pg_wal` directory of the Pod, push them to the repository manually. If PostgreSQL already removed them, those writes cannot be recovered from WAL. Replace `pg18` with your PostgreSQL major version:
+    On Operator 3.1.1 and earlier with tracking enabled, fixing the cause, for example wrong storage credentials, isn't enough: PostgreSQL doesn't retry WAL files that the failed archive command reported as archived. If the files are still in the `pg_wal` directory of the Pod, push them to the repository manually. If PostgreSQL already removed them, those writes cannot be recovered from WAL. Replace `pg18` with your PostgreSQL major version:
 
     ```bash
     kubectl -n "${NAMESPACE}" exec "${PERCONA_PRIMARY}" -c database -- bash -c '

@@ -1444,7 +1444,7 @@ Controls [tracking of the latest restorable time](backups-pitr.md#latest-restora
 
 When enabled, the Operator maintains `status.latestRestorableTime` on the latest successful backup. That value is the timestamp of the latest committed transaction archived to the backup repository. Use it when you choose a point-in-time restore target.
 
-Starting with version 3.1.2, a failed pgBackRest archive push exits with a failure even when tracking is enabled. PostgreSQL keeps the WAL segment and retries the push. See [Keep the WAL archive continuous](backups-pitr.md#keep-the-wal-archive-continuous) to monitor archiving and to decide when to take a new backup after an upgrade.
+In Operator 3.1.1 and earlier, the tracking step made a failed pgBackRest archive push look successful, so PostgreSQL removed the WAL segment without archiving it. Starting with 3.1.2, a failed push makes `archive_command` fail, and PostgreSQL keeps the segment and retries the push. See [Keep the WAL archive continuous](backups-pitr.md#keep-the-wal-archive-continuous) to monitor archiving and to decide whether you need a new backup after the upgrade.
 
 When disabled, the Operator stops updating that helper field. Starting with Operator 2.8.0, it also does not inject the tracking logic into `archive_command`. Backups and restores continue to work without the helper. See [Point-in-time recovery](backups-pitr.md) for details.
 

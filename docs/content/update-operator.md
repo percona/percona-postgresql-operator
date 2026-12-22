@@ -86,7 +86,7 @@ If no legacy CRDs exist, the Operator creates resources with the new API group f
 - CRD version is compatible with the oldest Operator still running.
 - You know your install method (`kubectl`, Helm, OpenShift).
 - For target `3.0.0+`, you reviewed the [rename behavior](#renamed-upstream-crds-operator-300-and-later).
-- For target `3.1.2`, you checked whether the backup repository was unavailable on an earlier Operator version. If it was, take a new full backup after the upgrade.
+- For target `3.1.2` with `backups.trackLatestRestorableTime` enabled, which is the default, you checked whether the backup repository was unavailable on an earlier Operator version. If it was, take a new full backup after the upgrade.
 
 ## Choose your upgrade path
 
@@ -236,9 +236,9 @@ After the upgrade is complete, you can delete the legacy CRDs with the API group
 
 ## Check WAL archiving after the upgrade to 3.1.2
 
-Starting with version 3.1.2, the Operator updates `archive_command` so a failed pgBackRest archive push is a failure. PostgreSQL keeps the write-ahead log (WAL) segment and retries the push. The Operator applies the new command with a configuration reload. Database Pods do not restart.
+Starting with version 3.1.2, the Operator updates `archive_command` so a failed pgBackRest archive push is a failure. PostgreSQL keeps the write-ahead log (WAL) segment and retries the push. In 3.1.1 and earlier, the step that tracks the latest restorable time hid such failures when `spec.backups.trackLatestRestorableTime` was enabled, which is the default. The Operator applies the new command with a configuration reload. Database Pods do not restart.
 
-If the backup repository was unavailable while a cluster ran Operator 3.1.1 or earlier, take a new full backup after the upgrade. WAL lost before the upgrade cannot be recovered. See [Keep the WAL archive continuous](backups-pitr.md#keep-the-wal-archive-continuous) for the values to monitor while the repository is unavailable.
+If the backup repository was unavailable while a cluster ran Operator 3.1.1 or earlier with tracking enabled, take a new full backup after the upgrade. WAL lost before the upgrade cannot be recovered. See [Keep the WAL archive continuous](backups-pitr.md#keep-the-wal-archive-continuous) for the values to monitor while the repository is unavailable.
 
 ## Next steps
 
