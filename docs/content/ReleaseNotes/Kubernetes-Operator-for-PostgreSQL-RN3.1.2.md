@@ -2,9 +2,15 @@
 
 [Get started with the Operator :material-arrow-right:](../quickstart.md){.md-button}
 
-This release includes fixes for security vulnerabilities and updated images for Percona Distribution for PostgreSQL.
+This release includes fixes for security vulnerabilities, improved WAL segment handling when pgBackrest `archive_command` fails and updated images for Percona Distribution for PostgreSQL and PostgreSQL Community.
 
 ## Release highlights
+
+### PostgreSQL 19 Community is generally available
+
+PostgreSQL 19 Community is generally available enabling you to deploy it on Kubernetes. For guidelines, use our [deployment guide](../install-community.md).
+
+Community PostgreSQL 19 images ship on UBI 9. The published community tags are for evaluation. For production, build, sign and use your own images.
 
 ### Keep WAL when the backup repository is unavailable
 
