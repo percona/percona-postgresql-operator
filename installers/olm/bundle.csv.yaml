@@ -6,15 +6,10 @@
 apiVersion: operators.coreos.com/v1alpha1
 kind: ClusterServiceVersion
 metadata:
-  name: "" # generate.sh
+  # generate.sh sets the name, the alm-examples, containerImage, createdAt,
+  # olm.skipRange and the features.operators.openshift.io annotations.
+  name: ""
   annotations:
-    features.operators.openshift.io/disconnected: "true"
-    features.operators.openshift.io/fips-compliant: "false"
-    features.operators.openshift.io/proxy-aware: "false"
-    features.operators.openshift.io/tls-profiles: "false"
-    features.operators.openshift.io/token-auth-aws: "false"
-    features.operators.openshift.io/token-auth-azure: "false"
-    features.operators.openshift.io/token-auth-gcp: "false"
     support: percona.com
 
     # The following affect how the package is indexed at OperatorHub.io:
@@ -27,10 +22,10 @@ metadata:
       cluster instances.
     # The following appear on the details page at OperatorHub.io:
     # https://operatorhub.io/operator/postgresql
-    createdAt: 2019-12-31 19:40Z
+    createdAt: ""
     repository: https://github.com/percona/percona-postgresql-operator
-    containerImage: # kustomize config/operator
-    alm-examples: |- # generate.sh
+    containerImage: ""
+    alm-examples: ""
 
 spec:
   # The following affect how the package is indexed at OperatorHub.io:
@@ -50,8 +45,9 @@ spec:
 
   # The following appear on the details page at OperatorHub.io:
   # https://operatorhub.io/operator/postgresql
-  description: |- # description.md
-  version: "" # generate.sh
+  # generate.sh sets the description from description.md and the version.
+  description: ""
+  version: ""
   links:
     - name: Percona
       url: "https://www.percona.com/"
@@ -74,7 +70,8 @@ spec:
     #
     # The "specDescriptors" and "statusDescriptors" fields appear in the OpenShift Console:
     # https://github.com/openshift/console/tree/a8b35e4/frontend/packages/operator-lifecycle-manager/src/components/descriptors
-    owned: # operator-sdk generate kustomize manifests
+    # generate.sh lists the CRDs of deploy/crd.yaml.
+    owned: []
 
   # https://olm.operatorframework.io/docs/advanced-tasks/operator-scoping-with-operatorgroups/
   installModes:
@@ -90,5 +87,7 @@ spec:
   install:
     strategy: deployment
     spec:
-      permissions: # kustomize config/operator
-      deployments: # kustomize config/operator
+      # generate.sh: deploy/rbac.yaml, deploy/cw-rbac.yaml and deploy/operator.yaml.
+      clusterPermissions: []
+      permissions: []
+      deployments: []

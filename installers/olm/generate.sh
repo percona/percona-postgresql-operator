@@ -1,30 +1,28 @@
 #!/usr/bin/env bash
-
-# shellcheck disable=SC2016,SC2155
 set -euo pipefail
+shopt -s inherit_errexit 2>/dev/null || true
+
+DISTRIBUTION="${1:?Distribution argument required (community|certified)}"
 
 cd "${BASH_SOURCE[0]%/*}"
 
-DISTRIBUTION="${1:?Distribution argument required (redhat|community)}"
-
+# shellcheck disable=SC2034  # sed, component_name and relatedImages are used by distributions/*.sh
+sed=$(command -v gsed || command -v sed)
+date=$(command -v gdate || command -v date)
 repo_root="$(cd ../.. && pwd)"
-bundle_directory="bundles/${DISTRIBUTION}"
-project_directory="projects/${DISTRIBUTION}"
-go_api_directory="$(cd ../../pkg/apis && pwd)"
+release_versions_file="${repo_root}/e2e-tests/release_versions"
 icon_file="${repo_root}/kubernetes.svg"
+bundle_name="${BUNDLE_NAME:-${DISTRIBUTION}}"
+bundle_directory="bundles/${bundle_name}"
 
-bundle_package_name="percona-postgresql-operator"
-bundle_project_name="percona-postgresql-operator"
-bundle_filename="percona-postgresql-operator"
-bundle_icon_mime="image/svg+xml"
+# Used as the package name and the CSV name stem.
+# shellcheck disable=SC2034
+component_name="percona-postgresql-operator"
 
-icon_b64=""
-disconnected="false"
-csv_stem=""
-related_images="[]"
-skips=""
-operator_image=""
-distribution_images="{}"
+relatedImages="[]"
+containerImage=""
+distribution_data="{}"
+work_directory=""
 
 log() {
 	echo >&2 "[olm] $*"
@@ -35,635 +33,437 @@ abort() {
 	exit 1
 }
 
-require_env() {
-	local name="$1"
-
-	if [[ -z ${!name:-} ]]; then
-		abort "${name} is required"
+debug() {
+	if [[ ${OLM_VERBOSE:-0} == "1" || ${OLM_VERBOSE:-false} == "true" ]]; then
+		log "$@"
 	fi
 }
 
-# OPENSHIFT_VERSIONS, if set, is used as-is for com.redhat.openshift.versions.
-# Otherwise derive v<major.minor>-v<major.minor> from OPENSHIFT_MIN/MAX in
-# e2e-tests/release_versions. If that file is missing or unreadable, use a
-# placeholder so bundle generation can still run.
-resolve_openshift_versions() {
-	local file="${repo_root}/e2e-tests/release_versions"
-	local min max
-
-	if [[ -n ${OPENSHIFT_VERSIONS:-} ]]; then
-		log "Using OPENSHIFT_VERSIONS=${OPENSHIFT_VERSIONS}"
-		return
-	fi
-
-	if [[ ! -r ${file} ]]; then
-		OPENSHIFT_VERSIONS='@@RHEL_VERSIONS@@'
-		log "${file} is not readable; using OPENSHIFT_VERSIONS=${OPENSHIFT_VERSIONS}"
-		return
-	fi
-
-	# shellcheck source=/dev/null
-	source "${file}"
-
-	if [[ -z ${OPENSHIFT_MIN:-} || -z ${OPENSHIFT_MAX:-} ]]; then
-		OPENSHIFT_VERSIONS='@@RHEL_VERSIONS@@'
-		log "OPENSHIFT_MIN/MAX missing in ${file}; using OPENSHIFT_VERSIONS=${OPENSHIFT_VERSIONS}"
-		return
-	fi
-
-	min="$(printf '%s' "${OPENSHIFT_MIN}" | awk -F. '{print "v"$1"."$2}')"
-	max="$(printf '%s' "${OPENSHIFT_MAX}" | awk -F. '{print "v"$1"."$2}')"
-	OPENSHIFT_VERSIONS="${min}-${max}"
-	log "Derived OPENSHIFT_VERSIONS=${OPENSHIFT_VERSIONS} from OPENSHIFT_MIN=${OPENSHIFT_MIN} OPENSHIFT_MAX=${OPENSHIFT_MAX}"
-}
-
-select_manifests() {
-	local kind="$1"
+run_quiet() {
+	local description="$1"
 	shift
 
-	yq --slurp --yaml-roundtrip \
-		--arg kind "${kind}" \
-		'map(select(.kind == $kind))' \
+	if [[ ${OLM_VERBOSE:-0} == "1" || ${OLM_VERBOSE:-false} == "true" ]]; then
 		"$@"
+		return
+	fi
+
+	local capture_file
+	capture_file="$(mktemp)"
+
+	"$@" >"${capture_file}" 2>&1 && {
+		rm -f "${capture_file}"
+		return
+	}
+
+	cat "${capture_file}" >&2
+	rm -f "${capture_file}"
+	abort "${description} failed"
 }
 
-# kislyuk --yaml-roundtrip keeps scalar quote style ("" vs '') by encoding
-# comments as __yq_comment_* keys in jq. Drop those keys so generated files
-# do not copy template comments (bundle.csv.yaml, bundle.annotations.yaml).
-yq_drop_comments='
-walk(
-  if type == "object" then
-    with_entries(select((.key | tostring | startswith("__yq_comment_")) | not))
-  elif type == "array" then
-    map(select((type == "string" and startswith("__yq_comment_")) | not))
-  else
-    .
-  end
-)
-'
-
 require() {
-	if [ $# -eq 1 ]; then
-		command -v "$1" >/dev/null 2>&1 \
-			|| abort "$1 not found in PATH"
-	else
-		"$@" >/dev/null 2>&1 \
-			|| abort "Failed running: $*"
-	fi
+	command -v "$1" >/dev/null 2>&1 || abort "$1 not found in PATH"
 }
 
 check_tools() {
-	log "Checking required tools"
+	local command
 
-	require kubectl
-	require operator-sdk
-	require jq
-	# --yaml-roundtrip keeps quote style and block scalars; comments are
-	# dropped in jq via yq_drop_comments (not --yaml-output, which rewrites
-	# "" to '' and unquotes scalars).
-	require bash -c "yq --help | grep -q -- '--yaml-roundtrip'"
+	for command in awk base64 curl git yq jq yamllint envsubst; do
+		require "${command}"
+	done
 
-	log "All tools available"
+	# The expressions below use mikefarah/yq v4 syntax.
+	yq --version 2>&1 | grep -q 'mikefarah' \
+		|| abort "yq must be mikefarah/yq v4 (https://github.com/mikefarah/yq)"
 }
 
-load_icon() {
-	log "Loading icon from ${icon_file}"
+release_version_value() {
+	local key="$1"
 
-	[[ -f ${icon_file} ]] \
-		|| abort "OLM CSV requires an icon: add ${icon_file}"
+	local version
+	version="$(awk -F= -v key="${key}" '$1 == key { print $2 }' "${release_versions_file}" \
+		| tr -d '"' \
+		| tail -1)"
 
-	icon_b64="$(base64 <"${icon_file}" | tr -d '\n')"
+	if [[ -z ${version} ]]; then
+		abort "Missing ${key} in ${release_versions_file}"
+	fi
 
-	log "Icon loaded ($(stat -f%z "${icon_file}" 2>/dev/null || stat -c%s "${icon_file}") bytes)"
+	echo -n "${version}"
 }
 
-image_version() {
-	printf '%s\n' "${1##*:}"
+# An image reference with a registry host: docker.io/ is added when it has none.
+qualified_image() {
+	local image="$1"
+
+	case "${image}" in
+		*.*/* | *:*/* | localhost/*) echo -n "${image}" ;;
+		*) echo -n "docker.io/${image}" ;;
+	esac
+}
+
+image_tag() {
+	local image="$1"
+
+	echo -n "${image##*:}"
+}
+
+# The PostgreSQL major of the deploy/cr.yaml example cluster.
+example_pg_major() {
+	yq '.spec.postgresVersion' "${repo_root}/deploy/cr.yaml"
+}
+
+# The PostgreSQL major the deploy/upgrade.yaml example upgrades to.
+upgrade_pg_major() {
+	yq '.spec.toPostgresVersion' "${repo_root}/deploy/upgrade.yaml"
+}
+
+resolve_openshift_versions() {
+	local openshift_min
+	local openshift_max
+
+	if [[ -n ${OPENSHIFT_VERSIONS:-} ]]; then
+		echo -n "${OPENSHIFT_VERSIONS}"
+		return
+	fi
+
+	[[ -f ${release_versions_file} ]] \
+		|| abort "OPENSHIFT_VERSIONS is not set and ${release_versions_file} does not exist"
+
+	openshift_min="$(release_version_value "OPENSHIFT_MIN" | awk -F. '{ print "v" $1 "." $2 }')"
+	openshift_max="$(release_version_value "OPENSHIFT_MAX" | awk -F. '{ print "v" $1 "." $2 }')"
+
+	[[ -n ${openshift_min} && -n ${openshift_max} ]] \
+		|| abort "OPENSHIFT_MIN and OPENSHIFT_MAX must be set in ${release_versions_file}"
+
+	echo -n "${openshift_min}-${openshift_max}"
 }
 
 load_distribution_hooks() {
 	local hook_file="distributions/${DISTRIBUTION}.sh"
+	local hook
 
-	if [[ ! -f ${hook_file} ]]; then
-		log "No distribution hooks for ${DISTRIBUTION}"
-		return
-	fi
+	[[ ${DISTRIBUTION} == "community" || ${DISTRIBUTION} == "certified" ]] \
+		|| abort "Unknown distribution: ${DISTRIBUTION}"
+	[[ -f ${hook_file} ]] || abort "Distribution hooks not found: ${hook_file}"
 
 	log "Loading distribution hooks from ${hook_file}"
-
 	# shellcheck source=/dev/null
 	source "${hook_file}"
-}
 
-prepare_distribution() {
-	load_distribution_hooks
+	for hook in build_distribution_data distribution_package_name customize_csv; do
+		declare -F "${hook}" >/dev/null || abort "Missing distribution hook: ${hook}"
+	done
 
-	if [[ ${DISTRIBUTION} == "redhat" ]]; then
-		log "Loading Red Hat certified bundle metadata"
-		require_env REDHAT_OPERATOR_IMAGE
-
-		bundle_package_name="percona-postgresql-operator-certified"
-		bundle_filename="percona-postgresql-operator-certified"
-		disconnected="true"
-		distribution_images="$(build_redhat_related_images)"
-		operator_image="$(jq --raw-output '.operatorImage' <<<"${distribution_images}")"
-		related_images="$(jq --compact-output '.relatedImages' <<<"${distribution_images}")"
-		skips="$(prepare_redhat_csv_vars "${bundle_filename}")"
-
-		log "Red Hat configuration completed"
-	else
-		require_env IMAGE
-		operator_image="${IMAGE}"
+	# Optional hook: extra bundle annotations.
+	if ! declare -F customize_annotations >/dev/null; then
+		customize_annotations() {
+			:
+		}
 	fi
-
-	log "Operator image: ${operator_image}"
 }
 
+# Both clusterPermissions (from cw-rbac.yaml) and permissions (from rbac.yaml)
+# are generated. The deploy files are read, never modified.
 render_operator_manifests() {
-	local operator_yamls
+	log "Reading operator manifests from deploy/"
 
-	log "Rendering operator manifests for ${DISTRIBUTION}"
+	work_directory="$(mktemp -d)"
+	# shellcheck disable=SC2064
+	trap "rm -rf '${work_directory}'" EXIT
 
-	operator_yamls="$(kubectl kustomize "config/${DISTRIBUTION}")" \
-		|| abort "Failed to kustomize config/${DISTRIBUTION}"
-
-	operator_crds="$(select_manifests CustomResourceDefinition <(printf '%s\n' "${operator_yamls}"))" \
-		|| abort "Failed to extract CRDs"
-	operator_deployments="$(select_manifests Deployment <(printf '%s\n' "${operator_yamls}"))" \
-		|| abort "Failed to extract Deployments"
-	operator_accounts="$(select_manifests ServiceAccount ../../deploy/rbac.yaml)" \
-		|| abort "Failed to extract ServiceAccounts"
-	operator_roles="$(select_manifests Role ../../deploy/rbac.yaml)" \
-		|| abort "Failed to extract Roles"
-	operator_cluster_roles="$(select_manifests ClusterRole ../../deploy/cw-rbac.yaml)" \
-		|| abort "Failed to extract ClusterRoles"
-
-	log "Extracted manifests: CRDs, Deployments, ServiceAccounts, Roles, ClusterRoles"
-}
-
-# operator-sdk init still runs `go mod tidy` after scaffolding, even with
-# --fetch-deps=false. Bundle generation deletes go.mod immediately and never
-# compiles the scaffold, so skip tidy (it fails when the Go checksum DB is unreachable).
-run_operator_sdk_init() {
-	local real_go wrapper rc
-
-	real_go="$(command -v go)" || abort "go not found in PATH"
-	wrapper="$(mktemp -d)"
-	cat >"${wrapper}/go" <<EOF
-#!/usr/bin/env bash
-if [[ \${1:-} == mod && \${2:-} == tidy ]]; then
-	exit 0
-fi
-exec '${real_go}' "\$@"
-EOF
-	chmod +x "${wrapper}/go"
-
-	PATH="${wrapper}:${PATH}" operator-sdk init \
-		--fetch-deps='false' \
-		--project-name="${bundle_project_name}" && rc=0 || rc=$?
-	rm -rf "${wrapper}"
-	return "${rc}"
-}
-
-create_sdk_workspace() {
-	local crd_gvks
-
-	log "Creating Operator SDK workspace for ${DISTRIBUTION}"
-
-	rm -rf "${project_directory}"
-	install -d "${project_directory}"
-
-	(
-		cd "${project_directory}"
-
-		log "Initializing operator-sdk project"
-
-		run_operator_sdk_init \
-			|| abort "Failed to init operator-sdk"
-
-		rm -f ./*.go go.*
-		rm -rf cmd test
-
-		crd_gvks="$(
-			yq \
-				'map({
-          group: .spec.group,
-          kind: .spec.names.kind,
-          version: .spec.versions[].name
-        })' \
-				<<<"${operator_crds}"
-		)" || abort "Failed to extract CRD GVKs"
-
-		yq --in-place --yaml-roundtrip \
-			--argjson resources "${crd_gvks}" \
-			'
-        .multigroup = true
-        | .resources = $resources
-        | .
-      ' \
-			./PROJECT \
-			|| abort "Failed to update PROJECT"
-
-		ln -s "${go_api_directory}" .
-
-		log "Generating kustomize manifests"
-
-		operator-sdk generate kustomize manifests \
-			--interactive='false' \
-			|| abort "Failed to generate manifests"
-	)
-
-	log "SDK workspace created"
+	yq 'select(.kind == "Deployment")' "${repo_root}/deploy/operator.yaml" >"${work_directory}/deployments.yaml"
+	yq 'select(.kind == "ServiceAccount")' "${repo_root}/deploy/rbac.yaml" >"${work_directory}/accounts.yaml"
+	yq 'select(.kind == "ClusterRole")' "${repo_root}/deploy/cw-rbac.yaml" >"${work_directory}/cluster_roles.yaml"
+	yq 'select(.kind == "Role")' "${repo_root}/deploy/rbac.yaml" >"${work_directory}/ns_roles.yaml"
 }
 
 create_bundle_directory() {
-	log "Creating OLM bundle directory ${bundle_directory}"
+	log "Creating bundle directory ${bundle_directory}"
 
 	rm -rf "${bundle_directory}"
 	install -d \
 		"${bundle_directory}/manifests" \
-		"${bundle_directory}/metadata" \
-		"${bundle_directory}/tests/scorecard"
-
-	log "Bundle directory structure created"
-}
-
-render_scorecard_tests() {
-	log "Rendering scorecard tests"
-
-	kubectl kustomize "${project_directory}/config/scorecard" \
-		>"${bundle_directory}/tests/scorecard/config.yaml" \
-		|| abort "Failed to render scorecard tests"
-
-	log "Scorecard tests rendered"
+		"${bundle_directory}/metadata"
 }
 
 render_bundle_metadata() {
-	log "Rendering bundle annotations for ${DISTRIBUTION}"
+	local annotations_file="${bundle_directory}/metadata/annotations.yaml"
 
-	resolve_openshift_versions
+	log "Rendering bundle metadata"
 
-	yq --yaml-roundtrip \
-		--arg distribution "${DISTRIBUTION}" \
-		--arg package "${bundle_package_name}" \
-		--arg openshift_supported_versions "${OPENSHIFT_VERSIONS}" \
-		'
-        .annotations["operators.operatorframework.io.bundle.package.v1"] = $package
-        | .annotations["operators.operatorframework.io.bundle.channels.v1"] = "stable"
-        | .annotations["operators.operatorframework.io.bundle.channel.default.v1"] = "stable"
-        | .annotations["com.redhat.openshift.versions"] = $openshift_supported_versions
-        | if $distribution == "community" then
-            .annotations["org.opencontainers.image.authors"] = "info@percona.com"
-            | .annotations["org.opencontainers.image.url"] = "https://percona.com"
-            | .annotations["org.opencontainers.image.vendor"] = "Percona"
-          else
-            .
-          end
-        | '"${yq_drop_comments}"'
-      ' \
-		<bundle.annotations.yaml \
-		>"${bundle_directory}/metadata/annotations.yaml" \
-		|| abort "Failed to render annotations"
+	export package="${PACKAGE_NAME_OVERRIDE:-$(distribution_package_name)}"
+	export package_channel="${BUNDLE_PACKAGE_CHANNEL:-stable}"
+	export openshift_supported_versions
+	openshift_supported_versions="$(resolve_openshift_versions)"
 
-	log "Bundle annotations written"
+	yq '
+		.annotations["operators.operatorframework.io.bundle.channels.v1"] = strenv(package_channel) |
+		.annotations["operators.operatorframework.io.bundle.channel.default.v1"] = strenv(package_channel) |
+		.annotations["operators.operatorframework.io.bundle.package.v1"] = strenv(package) |
+		.annotations["com.redhat.openshift.versions"] = strenv(openshift_supported_versions) |
+		... comments = ""
+	' bundle.annotations.yaml >"${annotations_file}"
+
+	customize_annotations "${annotations_file}"
 }
 
 render_bundle_dockerfile() {
 	local labels
 
-	log "Rendering bundle Dockerfile labels"
+	labels="$(yq -o=json '.annotations' "${bundle_directory}/metadata/annotations.yaml" \
+		| jq -r 'to_entries[] | "LABEL \(.key)=\(.value | tostring | @json)"')"
 
-	labels="$(
-		yq --raw-output \
-			'.annotations | to_entries | map(.key +"="+ (.value | tojson)) | join(" \\\n\t")' \
-			<"${bundle_directory}/metadata/annotations.yaml"
-	)" || abort "Failed to extract labels"
-
-	export ANNOTATIONS="${labels}"
-
-	envsubst '${ANNOTATIONS}' \
-		<bundle.Dockerfile \
-		>"${bundle_directory}/Dockerfile" \
-		|| abort "Failed to render Dockerfile"
-
-	log "Bundle Dockerfile rendered"
+	# shellcheck disable=SC2016  # envsubst substitutes ${LABELS} only
+	LABELS="${labels}" envsubst '${LABELS}' <bundle.Dockerfile >"${bundle_directory}/Dockerfile"
 }
 
+# Splits deploy/crd.yaml into one file per CRD, byte for byte.
 write_crd_manifests() {
 	local crd_names
-	local index
-	local name
 
 	log "Writing CRD manifests"
 
-	crd_names="$(
-		yq --raw-output \
-			'to_entries[] | [.key, .value.metadata.name] | @tsv' \
-			<<<"${operator_crds}"
-	)" || abort "Failed to extract CRD names"
+	crd_names="$(yq -N '.metadata.name' "${repo_root}/deploy/crd.yaml" | tr '\n' ' ')"
 
-	while IFS=$'\t' read -r index name; do
-		yq --yaml-roundtrip ".[${index}] | ${yq_drop_comments}" \
-			<<<"${operator_crds}" \
-			>"${bundle_directory}/manifests/${name}.crd.yaml" \
-			|| abort "Failed to write CRD ${name}"
-	done <<<"${crd_names}"
-
-	log "CRD manifests written"
-}
-
-validate_single_manifest() {
-	local value="$1"
-	local name="$2"
-
-	yq >/dev/null --exit-status 'length == 1' <<<"${value}" \
-		|| abort "Expected exactly 1 ${name}, found $(yq 'length' <<<"${value}")"
+	awk -v names="${crd_names}" -v directory="${bundle_directory}/manifests" '
+		BEGIN { count = split(names, name, " "); index_ = 0 }
+		/^---[[:space:]]*$/ { next }
+		/^apiVersion: apiextensions\.k8s\.io\/v1$/ {
+			if (file != "") close(file)
+			index_++
+			if (index_ > count) { print "more CRDs than names" > "/dev/stderr"; exit 1 }
+			file = directory "/" name[index_] ".crd.yaml"
+		}
+		file != "" { print > file }
+		END {
+			if (index_ != count) { print "expected " count " CRDs, found " index_ > "/dev/stderr"; exit 1 }
+		}
+	' "${repo_root}/deploy/crd.yaml" || abort "Failed to split deploy/crd.yaml"
 }
 
 validate_manifest_inputs() {
-	log "Validating manifest inputs"
+	local file
+	local kind
 
-	validate_single_manifest "${operator_deployments}" "Deployment"
-	validate_single_manifest "${operator_accounts}" "ServiceAccount"
-	validate_single_manifest "${operator_roles}" "Role"
-	validate_single_manifest "${operator_cluster_roles}" "ClusterRole"
+	for file in deployments accounts ns_roles cluster_roles; do
+		case "${file}" in
+			deployments) kind="Deployment" ;;
+			accounts) kind="ServiceAccount" ;;
+			ns_roles) kind="Role" ;;
+			cluster_roles) kind="ClusterRole" ;;
+		esac
 
-	log "Manifest validation passed"
+		yq ea '[.] | length == 1' "${work_directory}/${file}.yaml" --exit-status >/dev/null \
+			|| abort "expected exactly one ${kind} in deploy/"
+	done
 }
 
-load_crd_descriptions() {
-	log "Loading CRD descriptions"
+prepare_distribution() {
+	distribution_data="$(build_distribution_data)" || exit $?
 
-	crd_descriptions="$(
-		yq \
-			'.spec.customresourcedefinitions.owned // []' \
-			"${project_directory}/config/manifests/bases/${csv_stem}.clusterserviceversion.yaml"
-	)" || abort "Failed to load existing CRD descriptions"
+	jq -e '
+		(.images | type == "object") and
+		((["operator", "postgres", "pgbouncer", "pgbackrest", "pmm", "logcollector",
+			"upgrade", "upgradePostgres", "upgradePgbouncer", "upgradePgbackrest"]
+			- (.images | keys)) | length == 0)
+	' >/dev/null <<<"${distribution_data}" \
+		|| abort "Distribution data is missing required images"
 
-	if yq --exit-status 'length > 0' >/dev/null <<<"${crd_descriptions}"; then
-		log "Using existing CRD descriptions from CSV"
-		return
-	fi
+	jq -e '[.images[] | select(type != "string" or . == "")] | length == 0' >/dev/null <<<"${distribution_data}" \
+		|| abort "Distribution data has empty images: $(jq -c '.images | with_entries(select(.value == "" or .value == null)) | keys' <<<"${distribution_data}")"
 
-	log "Generating CRD descriptions from manifests"
-
-	crd_descriptions="$(
-		yq \
-			'
-        [
-          .[] as $crd
-          | $crd.spec.versions[]
-          | {
-              name: $crd.metadata.name,
-              version: .name,
-              kind: $crd.spec.names.kind,
-              displayName: $crd.spec.names.kind,
-              description: "\($crd.spec.names.kind) CRD"
-            }
-        ]
-      ' \
-			<<<"${operator_crds}"
-	)" || abort "Failed to generate CRD descriptions"
-
-	log "CRD descriptions generated"
+	containerImage="$(jq -er '.images.operator' <<<"${distribution_data}")"
+	# shellcheck disable=SC2034
+	relatedImages="$(jq -c '.relatedImages // []' <<<"${distribution_data}")"
 }
 
-build_crd_examples() {
-	log "Building CRD examples"
+build_examples() {
+	local examples_json
 
-	crd_examples="$(
-		jq -s '.' \
-			<(
-				yq \
-					'
-            .spec.backups.volumeSnapshots = {
-              "className": "default",
-              "mode": "offline",
-              "offlineConfig": {
-                "checkpoint": {
-                  "enabled": true,
-                  "timeoutSeconds": 300
-                }
-              }
-            }
-            | .spec.backups.pgbackrest.restore = {
-              "enabled": false,
-              "repoName": "repo1"
-            }
-            | .spec.extensions = {
-              "pg_tde": {
-                "vault": null
-              }
-            }
-          ' \
-					../../deploy/cr.yaml
-			) \
-			<(yq . ../../deploy/backup.yaml) \
-			<(yq . ../../deploy/restore.yaml) \
-			<(yq . ../../deploy/upgrade.yaml)
-	)" || abort "Failed to build CRD examples"
+	examples_json="$(jq -s '.' \
+		<(yq -o=json "${repo_root}/deploy/cr.yaml") \
+		<(yq -o=json "${repo_root}/deploy/backup.yaml") \
+		<(yq -o=json "${repo_root}/deploy/restore.yaml") \
+		<(yq -o=json "${repo_root}/deploy/upgrade.yaml"))" || return
 
-	log "CRD examples built"
-}
-
-rewrite_crd_examples() {
-	if [[ ${DISTRIBUTION} == "redhat" ]]; then
-		log "Rewriting Red Hat alm-examples image references"
-
-		rewrite_crd_examples_images crd_examples \
-			"${distribution_images}" \
-			|| abort "Failed to rewrite images"
-
-		log "Image rewrite completed"
-	fi
-}
-
-apply_operator_image_to_examples() {
-	if [[ ${DISTRIBUTION} != "redhat" ]]; then
-		log "Skipping initContainer image override for ${DISTRIBUTION}"
-		return
-	fi
-
-	crd_examples="$(
-		jq \
-			--arg operator_image "${operator_image}" \
-			'
-        map(
-          if .kind == "PerconaPGCluster" then
-            .spec.initContainer = ((.spec.initContainer // {}) + { image: $operator_image })
-          else
-            .
-          end
-        )
-      ' \
-			<<<"${crd_examples}"
-	)" || abort "Failed to apply operator image to alm-examples"
-}
-
-render_csv() {
-	log "Rendering ClusterServiceVersion"
-
-	csv_stem="$(
-		yq --raw-output '.projectName' "${project_directory}/PROJECT"
-	)" || abort "Failed to extract project name"
-
-	log "CSV stem: ${csv_stem}"
-
-	load_crd_descriptions
-	build_crd_examples
-	rewrite_crd_examples
-	apply_operator_image_to_examples
-
-	if [[ ${skips} == \[* ]]; then
-		skips_arg="--argjson"
-	else
-		skips_arg="--arg"
-	fi
-
-	yq --yaml-roundtrip \
-		--argjson deployment "$(yq 'first' <<<"${operator_deployments}")" \
-		--arg account "$(yq --raw-output 'first | .metadata.name' <<<"${operator_accounts}")" \
-		--argjson rules "$(yq 'first | .rules' <<<"${operator_roles}")" \
-		--argjson cluster_rules "$(yq 'first | .rules' <<<"${operator_cluster_roles}")" \
-		--argjson crds "${crd_descriptions}" \
-		--arg examples "${crd_examples}" \
-		--arg version "${VERSION}" \
-		--arg description "$(<description.md)" \
-		--arg icon "${icon_b64}" \
-		--arg icon_mime "${bundle_icon_mime}" \
-		--arg file_name "${bundle_filename}" \
-		--arg disconnected "${disconnected}" \
-		--arg operator_image "${operator_image}" \
-		--argjson related_images "${related_images}" \
-		"${skips_arg}" skips "${skips}" \
-		--arg target_namespaces_field_path "metadata.annotations['olm.targetNamespaces']" \
-		--arg namespace_field_path "metadata.namespace" \
-		--arg timestamp "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
-		'
-			.metadata.annotations["alm-examples"] = $examples
-			| .metadata.annotations["containerImage"] = $operator_image
-			| (
-				if ($skips | type) == "array" then
-					del(.metadata.annotations["olm.skipRange"])
-					| .spec.skips = $skips
-
-				elif ($skips | type) == "string" then
-					del(.spec.skips)
-					| .metadata.annotations["olm.skipRange"] = $skips
-
+	# Set the example crVersion to the bundle version and the images to the ones
+	# of the bundle. Certified bundles also set initContainer to the certified
+	# operator image, right after crVersion.
+	jq \
+		--argjson data "${distribution_data}" \
+		--arg version "${CSV_VERSION:-${VERSION}}" \
+		'($data.images) as $images
+		| map(
+			if .kind == "PerconaPGCluster" then
+				.spec.crVersion = $version
+				| .spec.image = $images.postgres
+				| .spec.proxy.pgBouncer.image = $images.pgbouncer
+				| .spec.backups.pgbackrest.image = $images.pgbackrest
+				| .spec.pmm.image = $images.pmm
+				| .spec.logcollector.image = $images.logcollector
+				| .spec.backups.volumeSnapshots = {
+					className: "default",
+					mode: "offline",
+					offlineConfig: {
+						checkpoint: {
+							enabled: true,
+							timeoutSeconds: 300
+						}
+					}
+				}
+				| .spec.backups.pgbackrest.restore = {
+					enabled: false,
+					repoName: "repo1"
+				}
+				| .spec.extensions = {
+					pg_tde: {
+						vault: null
+					}
+				}
+				| if ($data.initContainer // false) then
+					.spec = (
+						{crVersion: .spec.crVersion, initContainer: {image: $images.operator}}
+						+ (.spec | del(.crVersion, .initContainer))
+					)
 				else
 					.
 				end
-			)
-			| .metadata.annotations["createdAt"] = $timestamp
-			| .metadata.annotations["features.operators.openshift.io/disconnected"] = $disconnected
-			| .metadata.name = "\($file_name).v\($version)"
-			| .spec.version = $version
-			| .spec.customresourcedefinitions.owned = $crds
-			| .spec.description = $description
-			| .spec.icon = [
-					{
-						mediatype: $icon_mime,
-						base64data: $icon
-					}
-				]
-			| (
-					if ($related_images | length) > 0 then
-						.spec.relatedImages = $related_images
-					else
-						.
-					end
-				)
-			| .spec.install.spec.permissions = [
-					{
-						serviceAccountName: $account,
-						rules: $rules
-					}
-				]
-			| .spec.install.spec.clusterPermissions = [
-					{
-						serviceAccountName: $account,
-						rules: $cluster_rules
-					}
-				]
-			| .spec.install.spec.deployments = [
-					(
-						$deployment
-						| .spec.template.spec.containers[].image = $operator_image
-						| (
-								.spec.template.spec.containers[].env[]?
-								| select(.name == "WATCH_NAMESPACE")
-								| .valueFrom.fieldRef.fieldPath
-							) = $target_namespaces_field_path
-						| (
-								.spec.template.spec.containers[].env[]?
-								| select(.name == "PGO_NAMESPACE")
-								| .valueFrom.fieldRef.fieldPath
-							) = $namespace_field_path
-						| {
-								name: .metadata.name,
-								spec
-							}
-					)
-				]
-			| '"${yq_drop_comments}"'
-		' \
-		<bundle.csv.yaml \
-		>"${bundle_directory}/manifests/${bundle_filename}.clusterserviceversion.yaml" \
-		|| abort "Failed to render CSV"
-
-	log "CSV rendered: ${bundle_directory}/manifests/${bundle_filename}.clusterserviceversion.yaml"
+			elif .kind == "PerconaPGUpgrade" then
+				.spec.image = $images.upgrade
+				| .spec.toPostgresImage = $images.upgradePostgres
+				| .spec.toPgBouncerImage = $images.upgradePgbouncer
+				| .spec.toPgBackRestImage = $images.upgradePgbackrest
+			else
+				.
+			end
+		)' <<<"${examples_json}"
 }
 
-if ! declare -F apply_csv_overrides >/dev/null; then
-	apply_csv_overrides() {
-		log "No CSV overrides for ${DISTRIBUTION}"
-	}
-fi
+# The CRDs owned by the CSV, one entry per served version.
+build_crd_descriptions() {
+	yq ea -o=json '[.]' "${repo_root}/deploy/crd.yaml" \
+		| jq '
+			[
+				.[] as $crd
+				| $crd.spec.versions[]
+				| select(.served)
+				| {
+					name: $crd.metadata.name,
+					version: .name,
+					kind: $crd.spec.names.kind,
+					displayName: $crd.spec.names.kind,
+					description: "\($crd.spec.names.kind) CRD"
+				}
+			]
+			| sort_by(.name)
+		'
+}
 
-print_bundle_tree() {
-	if command -v tree >/dev/null 2>&1; then
-		log "Bundle structure:"
+render_csv() {
+	local csv_file
+	local version
+
+	log "Rendering CSV"
+
+	[[ -f ${icon_file} ]] || abort "the CSV requires an icon: ${icon_file}"
+
+	version="${CSV_VERSION:-${VERSION}}"
+	export name="${CSV_NAME_OVERRIDE:-${package}.v${version}}"
+	csv_file="${bundle_directory}/manifests/${package}.clusterserviceversion.yaml"
+
+	export version
+	export timestamp
+	timestamp="$("${date}" -u +"%Y-%m-%dT%H:%M:%SZ")"
+	export skip_range="<${version}"
+	export containerImage
+	export description
+	description="$(<description.md)"
+	export icon
+	icon="$(base64 <"${icon_file}" | tr -d '\n')"
+	export account
+	account="$(yq '.metadata.name' "${work_directory}/accounts.yaml")"
+	export deployments_file="${work_directory}/deployments.yaml"
+	export cluster_roles_file="${work_directory}/cluster_roles.yaml"
+	export ns_roles_file="${work_directory}/ns_roles.yaml"
+	export examples
+	examples="$(build_examples)" || abort "failed to build alm-examples"
+	[[ -n ${examples} ]] || abort "empty alm-examples"
+	export crds
+	crds="$(build_crd_descriptions | yq -p=json -o=yaml -P '.')" || abort "failed to build CRD descriptions"
+
+	yq '
+		.metadata.annotations["alm-examples"] = strenv(examples) |
+		.metadata.annotations["alm-examples"] style="literal" |
+		.metadata.annotations["containerImage"] = strenv(containerImage) |
+		.metadata.annotations["olm.skipRange"] = strenv(skip_range) |
+		.metadata.annotations["createdAt"] = strenv(timestamp) |
+		.metadata.name = strenv(name) |
+		.spec.version = strenv(version) |
+		.spec.description = strenv(description) |
+		.spec.description style="literal" |
+		.spec.icon = [{"base64data": strenv(icon), "mediatype": "image/svg+xml"}] |
+		.spec.customresourcedefinitions.owned = (strenv(crds) | from_yaml) |
+		.spec.install.spec.clusterPermissions = [load(strenv(cluster_roles_file)) | {"serviceAccountName": strenv(account), "rules": .rules}] |
+		.spec.install.spec.permissions = [load(strenv(ns_roles_file)) | {"serviceAccountName": strenv(account), "rules": .rules}] |
+		.spec.install.spec.deployments = [load(strenv(deployments_file)) | {"name": .metadata.name, "spec": .spec}] |
+		.spec.install.spec.deployments[].spec.template.spec.containers[].image = strenv(containerImage)
+	' bundle.csv.yaml >"${csv_file}"
+
+	# Watch the namespaces of the OperatorGroup.
+	yq --inplace '
+		(.spec.install.spec.deployments[].spec.template.spec.containers[].env[] | select(.name == "WATCH_NAMESPACE")).valueFrom.fieldRef.fieldPath =
+			"metadata.annotations['"'"'olm.targetNamespaces'"'"']"
+	' "${csv_file}"
+
+	# OpenShift feature annotations. The certified hook sets disconnected to "true".
+	yq --inplace '
+		.metadata.annotations["features.operators.openshift.io/disconnected"] = "false" |
+		.metadata.annotations["features.operators.openshift.io/fips-compliant"] = "false" |
+		.metadata.annotations["features.operators.openshift.io/proxy-aware"] = "false" |
+		.metadata.annotations["features.operators.openshift.io/tls-profiles"] = "false" |
+		.metadata.annotations["features.operators.openshift.io/token-auth-aws"] = "false" |
+		.metadata.annotations["features.operators.openshift.io/token-auth-azure"] = "false" |
+		.metadata.annotations["features.operators.openshift.io/token-auth-gcp"] = "false" |
+		.metadata.annotations["features.operators.openshift.io/cnf"] = "false" |
+		.metadata.annotations["features.operators.openshift.io/cni"] = "false" |
+		.metadata.annotations["features.operators.openshift.io/csi"] = "false"
+	' "${csv_file}"
+
+	customize_csv "${csv_file}"
+
+	# Delete comments.
+	yq --inplace '... comments = ""' "${csv_file}"
+}
+
+normalize_bundle_permissions() {
+	chmod -R a+rX "${bundle_directory}"
+}
+
+validate_bundle() {
+	if [[ ${OLM_VERBOSE:-0} == "1" || ${OLM_VERBOSE:-false} == "true" ]] && command -v tree >/dev/null 2>&1; then
 		tree -C "${bundle_directory}"
-		return
 	fi
 
-	log "Bundle structure (tree command not available):"
-	find "${bundle_directory}" -type f | sort | sed 's|^|  |'
+	run_quiet "YAML validation" \
+		yamllint -d '{extends: default, rules: {line-length: disable, indentation: disable, document-start: disable}}' "${bundle_directory}"
 }
 
 main() {
-	log "======================================"
-	log "OLM Bundle Generation for ${DISTRIBUTION}"
-	log "======================================"
-	log "Version: ${VERSION:-unknown}"
-	log "Distribution: ${DISTRIBUTION}"
-	log "======================================"
-
-	require_env VERSION
-	skips="<${VERSION}"
-
 	check_tools
-	load_icon
-	prepare_distribution
-
+	load_distribution_hooks
 	render_operator_manifests
-	create_sdk_workspace
 	create_bundle_directory
-
-	render_scorecard_tests
 	render_bundle_metadata
 	render_bundle_dockerfile
 	write_crd_manifests
-
 	validate_manifest_inputs
+	prepare_distribution
 	render_csv
-	apply_csv_overrides
-	print_bundle_tree
+	normalize_bundle_permissions
+	validate_bundle
 
-	log "======================================"
-	log "Bundle generation completed successfully"
-	log "======================================"
+	log "Bundle stored in installers/olm/${bundle_directory}"
 }
 
 main "$@"
