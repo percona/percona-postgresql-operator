@@ -112,7 +112,7 @@ Replace `init-deploy` with the name of the test you want to run.
 
 #### E2e tests on a pull request
 
-Jenkins runs the tests listed in `e2e-tests/run-pr.csv` on GKE for every PR push.
+Jenkins runs the tests listed in `e2e-tests/run-pr.csv` on GKE for every PR push. A PR that changes only paths listed in `.e2eignore` (documentation, README and similar) runs no e2e tests, and its check stays green.
 
 A repository collaborator can choose what runs with a PR comment. Jenkins starts a build for the comment within seconds; comments from other users are ignored.
 

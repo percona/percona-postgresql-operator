@@ -83,10 +83,11 @@ These are the checks CI runs on every PR. Run the ones that match your change.
 
 E2e tests run on Jenkins for every PR, from the list in
 `e2e-tests/run-pr.csv`; a rebuild of the same commit reruns only the tests
-that did not pass. Paths in `.e2eignore` do not trigger a run, and a push
-that touches only ignored paths inherits the previous build's result.
-PR comments `/run <test> ...` and `/retest` and the `skip-e2e-tests` and
-`only-targeted-e2e-tests` labels are described in `CONTRIBUTING.md`.
+that did not pass. A PR that touches only paths in `.e2eignore` runs no e2e
+tests. In a PR with other changes, a push that touches only ignored paths
+inherits the result of the last finished build. PR comments `/run <test> ...`
+and `/retest` and the `skip-e2e-tests` and `only-targeted-e2e-tests` labels
+are described in `CONTRIBUTING.md`.
 
 ## Go conventions
 
