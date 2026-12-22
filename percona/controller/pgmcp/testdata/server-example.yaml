@@ -1,0 +1,44 @@
+version: 1
+
+clusters:
+  - namespace: prod-eu
+    name: orders-pg
+    host: orders-pg-primary.prod-eu.svc
+    port: 5432                                   # default 5432
+    userFile: /etc/pg-mcp/credentials/prod-eu.orders-pg.user
+    passwordFile: /etc/pg-mcp/credentials/prod-eu.orders-pg.password
+    caFile: /etc/pg-mcp/credentials/prod-eu.orders-pg.ca.crt
+    pmmClusterName: orders-pg                    # default: name
+
+access:
+  subjects:
+    - kind: Group
+      name: dba-team
+    - kind: ServiceAccount
+      namespace: sre
+      name: incident-bot
+  tokens:
+    - name: alice-token
+      file: /etc/pg-mcp/tokens/alice-token
+
+pmm:                                             # optional
+  url: https://pmm.monitoring.svc
+  tokenFile: /etc/pg-mcp/pmm/token
+  caFile: /etc/pg-mcp/pmm/ca.crt                 # optional
+
+http:
+  allowedOrigins: []                             # Origin header allow list
+
+tools:                                           # all optional, defaults shown
+  queryText: Redacted                            # Redacted | Full | None
+  maxDatabasesPerCall: 20
+  maxPoolsPerCluster: 4                          # pools (one connection each) per cluster per server replica
+  rateLimit:
+    callsPerSecond: 10
+    burst: 20
+  thresholds:
+    replicationLagBytes: 64Mi                    # integer bytes or a Kubernetes quantity
+    replicationLagSeconds: 60
+    backupMaxAge: 26h                            # Go duration
+    wraparoundPercent: 50
+    connectionsPercent: 80
