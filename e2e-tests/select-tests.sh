@@ -30,6 +30,7 @@ Examples:
   $(basename "$0") list --suite pr
   $(basename "$0") list --suite release --platform openshift --pg-version 16 --ubi ubi10
   $(basename "$0") list --suite release --platform eks --image 17-postgis
+  $(basename "$0") list --suite arm-smoke --arch arm64
   $(basename "$0") list --suite pr --group backup --group pitr --format csv
 EOF
 }

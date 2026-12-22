@@ -13,10 +13,16 @@
 #                    release   tests of the release jobs on every platform
 #                    minikube  tests of the minikube jobs
 #                    pg-smoke  smoke tests: a short run of the main features and the upgrades
+#                    arm-smoke smoke tests for arm64 nodes: a short run of the features that
+#                              depend on architecture-specific binaries; use with --arch arm64
 #                  A test with `suites: []` is kept in the list but runs in no CI job.
 #   groups         at least one of: backup, chaos, core, extensions, major-upgrade, migration,
 #                  monitoring, networking, pitr, postgis, postgis-images, replication, security,
-#                  storage, tde, tls, upgrade, users. `list --group` selects tests by group.
+#                  storage, tde, tde-wrapped, tls, upgrade, users. `list --group` selects
+#                  tests by group.
+#                  tde: the test is about TDE; images without pg_tde skip it.
+#                  tde-wrapped: the test is about something else but enables TDE on the way;
+#                  no skip uses this group.
 #                  postgis-images: the test deploys PostGIS images itself, so other image
 #                  flavors skip it (see imageSkips).
 #   operatorModes  operator deployments the test supports: cluster-wide, namespaced.
@@ -60,6 +66,8 @@ archSkips:
   arm64:
     - name: operator-upgrade-extensions
       reason: pg_cron-*-arm64.tar.gz is not in the extension storage
+    - name: monitoring
+      reason: the test skips its steps on arm64; not yet verified with the arm64 PMM server images (3.10.0+)
 
 # UBI base of the PostgreSQL images (see the _UBI* keys in e2e-tests/release_versions);
 # images without a suffix are ubi9.
@@ -107,13 +115,13 @@ imageSkips:
     - name: custom-extensions
       reason: the extension archives and pg_stat_monitor are built for Percona images
     - name: cert-manager-tls
-      reason: not in the community test list (run-community.csv)
+      reason: not in the community test list
     - name: demand-backup-offline-snapshot
-      reason: not in the community test list (run-community.csv)
+      reason: not in the community test list
     - name: huge-pages
-      reason: not in the community test list (run-community.csv)
+      reason: not in the community test list
     - name: scheduled-backup
-      reason: not in the community test list (run-community.csv)
+      reason: not in the community test list
 
 pgVersionSkips:
   - versions: [14, 15, 16]
@@ -165,7 +173,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   builtin-extensions:
-    suites: [pr, release, pg-smoke]
+    suites: [pr, release, pg-smoke, arm-smoke]
     groups: [extensions]
     operatorModes: [cluster-wide, namespaced]
 
@@ -175,7 +183,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   cert-manager-tls:
-    suites: [pr, release, pg-smoke]
+    suites: [pr, release]
     groups: [tls]
     operatorModes: [cluster-wide, namespaced]
 
@@ -190,7 +198,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   custom-tls:
-    suites: [pr, release, minikube]
+    suites: [pr, release, minikube, pg-smoke]
     groups: [tls]
     operatorModes: [cluster-wide, namespaced]
 
@@ -200,7 +208,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   demand-backup:
-    suites: [pr, release, minikube, pg-smoke]
+    suites: [pr, release, minikube, pg-smoke, arm-smoke]
     groups: [backup]
     operatorModes: [cluster-wide, namespaced]
 
@@ -230,7 +238,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   init-deploy:
-    suites: [pr, release, minikube]
+    suites: [pr, release, minikube, arm-smoke]
     groups: [core]
     operatorModes: [cluster-wide, namespaced]
 
@@ -245,7 +253,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   ldap-tls:
-    suites: [pr, release]
+    suites: [pr, release, pg-smoke]
     groups: [security, tls, users]
     operatorModes: [cluster-wide, namespaced]
 
@@ -265,7 +273,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-14-to-15-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
@@ -275,7 +283,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-15-to-16-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
@@ -285,32 +293,32 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-16-to-17-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-17-to-18:
     suites: [pr, release, pg-smoke]
-    groups: [major-upgrade, upgrade]
+    groups: [major-upgrade, upgrade, tde-wrapped]
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-17-to-18-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-18-to-19:
     suites: [pr, release, pg-smoke]
-    groups: [major-upgrade, upgrade]
+    groups: [major-upgrade, upgrade, tde-wrapped]
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-18-to-19-postgis:
-    suites: [pr, release, pg-smoke]
+    suites: [release, pg-smoke]
     groups: [major-upgrade, upgrade, extensions, postgis, postgis-images]
     operatorModes: [cluster-wide, namespaced]
 
   major-upgrade-logical-replica:
-    suites: [pr, release, pg-smoke]
+    suites: [pr, release]
     groups: [major-upgrade, upgrade, replication, postgis]
     operatorModes: [cluster-wide, namespaced]
 
@@ -345,7 +353,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   operator-upgrade-cert-manager:
-    suites: [pr, release, pg-smoke]
+    suites: [pr, release]
     groups: [upgrade, tls, postgis]
     operatorModes: [cluster-wide, namespaced]
 
@@ -355,7 +363,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   pg-tde:
-    suites: [pr, release]
+    suites: [pr, release, pg-smoke, arm-smoke]
     groups: [security, tde]
     operatorModes: [cluster-wide, namespaced]
 
@@ -401,12 +409,12 @@ tests:
 
   standby-pgbackrest:
     suites: [pr, release]
-    groups: [replication, backup]
+    groups: [replication, backup, tde-wrapped]
     operatorModes: [cluster-wide, namespaced]
 
   standby-streaming:
     suites: [pr, release]
-    groups: [replication]
+    groups: [replication, tde-wrapped]
     operatorModes: [cluster-wide, namespaced]
 
   start-from-backup:
@@ -435,7 +443,7 @@ tests:
     operatorModes: [cluster-wide, namespaced]
 
   upgrade-consistency:
-    suites: [pr, release, minikube, pg-smoke]
+    suites: [pr, release, minikube]
     groups: [upgrade]
     operatorModes: [cluster-wide, namespaced]
 

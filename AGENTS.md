@@ -81,10 +81,12 @@ These are the checks CI runs on every PR. Run the ones that match your change.
 | Shell scripts | `shellcheck`, and `shfmt -bn -ci -s` (the CI formatter flags) |
 | Any text | `misspell` (US spelling) |
 
-E2e tests run on Jenkins for every PR, from the list in
-`e2e-tests/run-pr.csv`; a rebuild of the same commit reruns only the tests
-that did not pass. Paths in `.e2eignore` do not trigger a run, and a push
-that touches only ignored paths inherits the previous build's result.
+E2e tests run on Jenkins for every PR: the `pr` suite of
+`e2e-tests/tests.yaml`, listed by `e2e-tests/select-tests.sh`. A rebuild of
+the same commit reruns only the tests that did not pass. Paths in
+`.e2eignore` do not trigger a run, and a push that touches only ignored
+paths inherits the previous build's result.  The `skip-e2e-tests` label
+skips e2e tests for push builds.
 
 ## Go conventions
 
