@@ -35,7 +35,7 @@ commands:
         kubectl assert exist-enhanced deployment k8s-upgrade-pgbouncer -n ${NAMESPACE} \
           --field-selector status.readyReplicas=3
 
-        kubectl assert exist-enhanced postgrescluster k8s-upgrade -n ${NAMESPACE} \
+        kubectl assert exist-enhanced postgresclusters.upstream.pgv2.percona.com k8s-upgrade -n ${NAMESPACE} \
           --field-selector status.proxy.pgBouncer.readyReplicas=3
 
         kubectl assert exist-enhanced perconapgcluster k8s-upgrade -n ${NAMESPACE} \
