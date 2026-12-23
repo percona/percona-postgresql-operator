@@ -250,6 +250,30 @@ function update_operator() {
 	fi
 }
 
+# Prints the newest released operator version (from the version service) that is
+# lower than the version under test (crVersion in deploy/cr.yaml).
+# Upgrade tests use it as the starting point. Taking just the latest released
+# version breaks once the release under test is published: the "old" operator
+# would already be the new one, so upgrading it causes no rollout.
+function get_previous_operator_version() {
+	local current_ver
+	current_ver=$(yq '.spec.crVersion' "${ROOT_REPO}/deploy/cr.yaml")
+
+	local prev_ver
+	prev_ver=$(curl -fsSL https://check.percona.com/versions/v1/pg-operator \
+		| jq -r '.versions[].operator' \
+		| { cat; echo "${current_ver}"; } \
+		| sort -V -u \
+		| grep -x -B1 -F "${current_ver}" \
+		| grep -v -x -F "${current_ver}" || true)
+
+	if [[ -z ${prev_ver} ]]; then
+		echo "failed to find a released operator version lower than ${current_ver}" >&2
+		return 1
+	fi
+	echo "${prev_ver}"
+}
+
 function deploy_operator_gh() {
 	local git_tag="$1"
 	local cw_prefix=""

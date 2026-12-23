@@ -9,7 +9,7 @@ commands:
       source ../../functions
 
       # get lower operator version from which we will upgrade
-      lower_ver="$(curl -s https://check.percona.com/versions/v1/pg-operator | jq -r '.versions[].operator' | sort -V | tail -n1)"
+      lower_ver="$(get_previous_operator_version)"
       curl -s "https://raw.githubusercontent.com/percona/percona-postgresql-operator/v${lower_ver}/deploy/cr.yaml" >"${TEMP_DIR}/cr_lower.yaml"
 
       # get PG version which we want to test
