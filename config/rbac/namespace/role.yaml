@@ -44,7 +44,10 @@ rules:
   - events
   verbs:
   - create
+  - get
+  - list
   - patch
+  - watch
 - apiGroups:
   - ''
   resources:
@@ -149,6 +152,7 @@ rules:
   resources:
   - perconapgbackups/finalizers
   - perconapgclusters/status
+  - perconapgmcpdeployments/status
   - perconapgrestores/finalizers
   - perconapgrestores/status
   - perconapgupgrades/finalizers
@@ -180,8 +184,19 @@ rules:
   - pgv2.percona.com
   resources:
   - perconapgclusters/finalizers
+  - perconapgmcpdeployments/finalizers
   verbs:
   - update
+- apiGroups:
+  - pgv2.percona.com
+  resources:
+  - perconapgmcpdeployments
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+  - watch
 - apiGroups:
   - pgv2.percona.com
   resources:
