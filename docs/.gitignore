@@ -1,0 +1,7 @@
+# Paths are relative to docs/. MkDocs runs from here and writes the site to docs/site/.
+/site/
+/.cache/
+__pycache__/
+.DS_Store
+.cursor/
+Claude outputs/

@@ -1,0 +1,80 @@
+name: Docs build publish PR
+# Builds the docs from a docs production branch on top of the current publish
+# branch and opens or updates a pull request to publish.
+# - Version not published yet (release): one PR "Publish docs X.Y.Z", updated on every push.
+# - Version already published (update): a new PR for every change.
+# Merging the PR is what publishes the docs.
+#
+# Started by pushes to security/X.Y.Z from people, and by workflow_dispatch from
+# "Docs production branch", "Docs backport" and "Docs refresh": their pushes use
+# GITHUB_TOKEN, which doesn't start push workflows.
+# Needs the repository setting "Allow GitHub Actions to create and approve pull requests".
+on:
+  push:
+    # No paths filter: creating security/X.Y.Z must start a build even when it
+    # has no changes compared to the default branch.
+    # Only security/X.Y.Z, not the security build's pull request branches security/X.Y.Z-N
+    branches: ['security/[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Production branch, for example security/3.2.0
+        required: true
+      commit:
+        description: Commit on that branch to build. Empty means the branch head
+        required: false
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: docs-build-${{ inputs.branch || github.ref_name }}-${{ inputs.commit || github.sha }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SRC: ${{ inputs.branch || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || inputs.branch || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+      - run: pip install -r docs/requirements.txt
+      - name: Build into a publish-update branch
+        env:
+          CI: 'true'
+          MKDOCS_GIT_COMMITTERS_APIKEY: ${{ github.token }}
+        run: |
+          git config user.name "GitHub Action"
+          git config user.email "github-action@users.noreply.github.com"
+          # Always use the build script from main, so fixes to it apply to every production branch
+          git fetch -q origin main
+          git show origin/main:.github/scripts/docs-build-publish-pr.sh > "$RUNNER_TEMP/docs-build-publish-pr.sh"
+          bash "$RUNNER_TEMP/docs-build-publish-pr.sh"
+      - name: Open or update the PR to publish
+        if: env.MODE != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BODY="Built from \`$SRC\` at $SHORT. Merging this pull request publishes docs $RELEASE.
+
+          Merge with **Create a merge commit** or **Rebase and merge**, not Squash: the build reads mike's commit message to know what is already published."
+          if [ -n "${SWITCHER:-}" ]; then BODY="$BODY
+
+          > [!WARNING]
+          > **Version switcher:** $SWITCHER"; fi
+          if [ -n "$INCLUDES" ]; then BODY="$BODY
+
+          Includes unpublished changes:
+          $INCLUDES"; fi
+          if [ "$(gh pr view "$PRB" --json state -q .state 2>/dev/null || true)" = "OPEN" ]; then
+            gh pr edit "$PRB" --title "$TITLE" --body "$BODY"
+          else
+            gh pr create --base publish --head "$PRB" --title "$TITLE" --body "$BODY"
+          fi
