@@ -1,55 +1,97 @@
-# Percona Operator for PostgreSQL documentation
+# Percona Operator for PostgreSQL
 
-The [Percona Operator for PostgreSQL :octicons-link-external-16:](https://github.com/percona/percona-postgresql-operator) 
-automates the creation, modification, or deletion of items in your Percona
-Distribution for PostgreSQL environment. The Operator contains the necessary
-Kubernetes settings to maintain a consistent PostgreSQL cluster.
+Percona Operator for PostgreSQL runs and manages Percona Distribution for PostgreSQL inside Kubernetes for you. You describe the database you want in a Custom Resource, such as how many instances to run and where to store backups, and the Operator keeps the cluster running that way: it creates the Pods and Services, lets Patroni fail over when the primary fails, takes backups with pgBackRest and applies upgrades when you ask for them.
 
-Percona Kubernetes Operator is based on best practices for configuration and
-setup of a Percona Distribution for PostgreSQL cluster. The benefits of the
-Operator are many, but saving time and delivering a consistent and vetted
-environment is key.
+**Why use it?** You get a production-ready PostgreSQL cluster on Kubernetes without wiring every detail yourself. The Operator is open source and uses standard PostgreSQL tools, so your team keeps working with Patroni, pgBackRest and pgBouncer as it knows them, while the Operator handles provisioning, high availability, backups and scaling.
 
-!!! note ""
+[Get started :material-arrow-down:](#get-started){.md-button}
+[What's new in version {{release}}](ReleaseNotes/Kubernetes-Operator-for-PostgreSQL-RN{{release}}.md){.md-button}
 
-    This is the documentation for the latest release, **{{release}}** ([Release Notes](ReleaseNotes/Kubernetes-Operator-for-PostgreSQL-RN{{release}}.md)).
+!!! info "What's coming next"
 
-    Explore planned features on the [public roadmap :octicons-link-external-16:](https://github.com/orgs/percona/projects/10/views/6). 
-    Check upcoming releases on the [release timeline :octicons-link-external-16:](https://github.com/orgs/percona/projects/10/views/9).
+    See what the team is working on in the
+    [public roadmap :octicons-link-external-16:](https://github.com/orgs/percona/projects/10/views/6),
+    and when to expect it in the
+    [release timeline :octicons-link-external-16:](https://github.com/orgs/percona/projects/10/views/9).
 
-Starting with Percona Kubernetes Operator is easy. Follow our documentation guides, and you'll be set up in a minute.
+---
 
-<div data-grid markdown><div data-banner markdown>
+## Understand the Operator
 
-## :material-progress-download: Installation guides { .title }
+Just evaluating? See what the Operator does, how it's built and how it compares with other ways to run PostgreSQL on Kubernetes:
 
-Want to see it for yourself? Get started quickly with our step-by-step installation instructions.
+* [Features](features.md)
+* [High availability and topology](ha-topology.md)
+* [Cluster architecture](architecture.md)
+* [Compare with other solutions](compare.md)
+* [Known limitations](limitations.md)
 
-[Quickstart guides :material-arrow-right:](quickstart.md){ .md-button }
+---
+
+## Get started
+
+Choose how you want to use the Operator:
+
+* **I'm building an application**: I need to connect my app to PostgreSQL on Kubernetes.  
+  [Start integrating your application :material-arrow-right:](get-a-cluster.md)
+
+* **I'm deploying or operating the cluster**: I install, back up and maintain the database.  
+  [Try the Operator :material-arrow-right:](quickstart.md)
+
+* **I'm running the Crunchy Data PostgreSQL Operator**: I want to move my clusters to the Percona Operator with minimal downtime.  
+  [Migrate from Crunchy :material-arrow-right:](migrate-from-crunchy.md)
+
+---
+
+<div data-grid markdown>
+<div data-banner markdown>
+
+## :material-progress-download: Installation and upgrade { .title }
+
+Ready to run production-grade PostgreSQL on Kubernetes, or keep an existing deployment current?
+
+* [System requirements](System-Requirements.md)
+* [Install with Helm](helm.md)
+* [Install in multi-namespace mode](cluster-wide.md)
+* [Upgrade the Operator and the database](update.md)
 
 </div><div data-banner markdown>
 
-## :material-security: Security and encryption { .title }
+## :material-file-document-multiple: Day-to-day operations { .title }
 
-Rest assured! Learn more about our security features designed to protect your valuable data.
+Configure, scale and secure your cluster for ongoing use.
 
-[Security measures :material-arrow-right:](TLS.md){ .md-button }
-</div><div data-banner markdown>
-
-### :material-backup-restore: Backup management { .title }
-
-Learn what you can do to maintain regular backups of your PostgreSQL cluster.
-
-[Backup management :material-arrow-right:](backups.md){ .md-button }
+* [Configure backups](backups-storage.md)
+* [Configure TLS](TLS.md)
+* [Encrypt data at rest](encryption.md)
+* [Scale the cluster](scaling.md)
+* [Monitor the database](monitoring.md)
+* [Set up disaster recovery with a standby cluster](standby.md)
 
 </div><div data-banner markdown>
 
-### :material-frequently-asked-questions: Troubleshooting { .title }
+## :material-wrench: Troubleshooting { .title }
 
-Our comprehensive resources will help you overcome challenges, from everyday issues to specific doubts.
+Diagnose and resolve issues with your Operator installation and database.
 
-[Diagnostics :material-arrow-right:](debug.md){.md-button}
+* [Initial troubleshooting](debug.md)
+* [Failover and recovery](debug-failover.md)
+* [Troubleshoot the Operator installation](troubleshoot-operator.md)
+* [Check the logs](debug-logs.md)
+* [Troubleshoot restore failures](debug-restore.md)
+
+</div><div data-banner markdown>
+
+## :material-book-education: Reference materials { .title }
+
+Explore Custom Resource options, statuses, certified images and version compatibility.
+
+* [Custom Resource options](operator.md)
+* [Backup resource options](backup-resource-options.md)
+* [Restore resource options](restore-options.md)
+* [Custom resource statuses](cr-statuses.md)
+* [Percona certified images](images.md)
+* [Versions compatibility](versions.md)
 
 </div>
 </div>
-

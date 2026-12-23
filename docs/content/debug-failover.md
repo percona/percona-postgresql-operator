@@ -25,14 +25,7 @@ Most of the recovery times in this guide come down to one setting: `patroni.lead
 
 ## How failover works
 
-This workflow explains why every scenario in this guide behaves the way it does.
-
-* **Patroni, not the Operator, decides which instance is the primary.** Each database Pod runs Patroni. Patroni stores the leader lock in the annotations of the `<cluster-name>-ha` Kubernetes Endpoints object, which serves as is its distributed configuration store (DCS).
-* **The leader lock expires after `patroni.leaderLeaseDurationSeconds`** (Patroni `ttl`, default `30`). The primary renews the lock every `patroni.syncPeriodSeconds` (Patroni `loop_wait`, default `10`). When the primary disappears without releasing the lock, replicas wait for the lock to expire before one promotes itself. This is why every *unplanned* failover on this page takes about one lease duration plus up to 10 s before Kubernetes routes new connections to the new primary. See [`patroni.leaderLeaseDurationSeconds`](operator.md#patronileaderleasedurationseconds).
-* **A primary that can't reach the Kubernetes API demotes itself.** If the primary can't renew the lock, Patroni demotes it to read-only after its own retry timeout (about 10 seconds by default). This happens well before the lock actually expires and a replica takes over. It prevents two writable primaries at once.
-* **Clients reach the primary through the `<cluster-name>-ha` Service.** Patroni updates that Service's Endpoints directly. A Pod's Kubernetes readiness state does not route traffic to the primary. `<cluster-name>-primary` and pgBouncer both resolve to the same `<cluster-name>-ha` Service underneath.
-* **Replication is asynchronous by default.** The primary acknowledges a `COMMIT` before any replica has the data. Whatever it acknowledged but hadn't yet streamed is lost when a replica takes over. To trade write latency for zero loss of acknowledged writes on failover, turn on [synchronous replication](ha-deploy.md#configure-synchronous-replication). Note that this affects performance because of higher write latency and lower write throughput.
-* **The Operator is not in the failover path.** If the Operator is down, Patroni still fails over on its own, and the StatefulSet controller still recreates deleted Pods.
+Every scenario on this page follows the same rules: Patroni holds the leader lock, the lock expires after `patroni.leaderLeaseDurationSeconds`, a primary that can't renew the lock demotes itself, and the Operator isn't in the failover path. See [How failover works](ha-topology.md#how-failover-works) for the full explanation.
 
 ## Check the cluster state during an incident
 
@@ -123,7 +116,7 @@ If the `postgres` process dies but the Pod and Patroni stay up, Patroni restarts
 
 **Automatic. No action needed for the database.**
 
-A replica takes over about 28 seconds after the power-off, consistent with the default lease (see [How failover works](#how-failover-works)). What happens to the Pod that was on the dead node depends on your platform. If the node comes back, or your platform replaces it under the same name, the Pod restarts and rejoins as a replica, and the cluster reports all Pods ready about two minutes after the power-off. If the node is gone for good, see [Recover from permanent node loss](#permanent-node-loss).
+A replica takes over about 28 seconds after the power-off, consistent with the default lease (see [How failover works](ha-topology.md#how-failover-works)). What happens to the Pod that was on the dead node depends on your platform. If the node comes back, or your platform replaces it under the same name, the Pod restarts and rejoins as a replica, and the cluster reports all Pods ready about two minutes after the power-off. If the node is gone for good, see [Recover from permanent node loss](#permanent-node-loss).
 
 **Confirm:** run the [cluster state checks](#check-the-cluster-state-during-an-incident) once the node is back or replaced.
 
