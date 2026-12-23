@@ -46,7 +46,6 @@ theme:
 # Theme features
 
   features:
-    - search.highlight
     - navigation.top
     #- navigation.tabs
     #- navigation.tabs.sticky
@@ -70,12 +69,14 @@ extra_css:
   - css/extra.css
   - css/rating.css
   - css/kapa.css
+  - css/algolia.css
 
 extra_javascript:
   - js/promptremover.js
   - js/consent.js
   - js/rating.js
   - js/kapa.js
+  - js/init-algolia.js
   - js/posthog-search.js
   - js/posthog-version.js
   - js/diagram-zoom.js
@@ -130,8 +131,6 @@ markdown_extensions:
         - _resource/overrides/.icons
 
 plugins:
-  search: 
-    separator: '[\s\-,:!=\[\]()"`/]+|\.(?!\d)|&[lg]t;|(?!\b)(?=[A-Z][a-z])'
   git-revision-date-localized:
     enable_creation_date: true
     enabled: !ENV [ENABLED_GIT_REVISION_DATE, True]
@@ -197,6 +196,9 @@ extra: # Used in main.html template and can't be externalized
   version:
     provider: mike
   
+
+not_in_nav: |
+  /search-results.md
 
 # Common navigation for percona.com, render.com and PDF
 nav:
