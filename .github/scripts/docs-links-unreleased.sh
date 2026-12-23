@@ -20,7 +20,8 @@
 # for each skipped link. Elsewhere they are printed to stdout.
 set -eu
 
-root=$(git rev-parse --show-toplevel)
+script_dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
+root=$(CDPATH='' cd -- "$script_dir/../.." && pwd)
 cd "$root"
 
 repo=percona/percona-postgresql-operator
@@ -38,13 +39,19 @@ notice() {
   fi
 }
 
-tags=$(git ls-remote --tags --refs "$url" 'v*' | sed -n "s#.*refs/tags/v\($semver\)\$#\1#p" | sort -V)
+# One call for tags and release branches. A failed call stops the script: an empty branch
+# list would make a hotfix version look like a typo.
+if ! refs=$(git ls-remote --refs "$url" 'refs/tags/v*' 'refs/heads/release-*'); then
+  echo "docs-links-unreleased: cannot read the tags and branches of $repo" >&2
+  exit 1
+fi
+tags=$(printf '%s\n' "$refs" | sed -n "s#.*refs/tags/v\($semver\)\$#\1#p" | sort -V)
 if [ -z "$tags" ]; then
-  echo "docs-links-unreleased: cannot read the release tags of $repo" >&2
+  echo "docs-links-unreleased: no release tags found in $repo" >&2
   exit 1
 fi
 latest=$(printf '%s\n' "$tags" | tail -n 1)
-branches=$(git ls-remote --heads "$url" 'release-*' | sed -n "s#.*refs/heads/release-\($semver\)\$#\1#p")
+branches=$(printf '%s\n' "$refs" | sed -n "s#.*refs/heads/release-\($semver\)\$#\1#p")
 release=$(sed -n "s/^release:[[:space:]]*[\"']*\($semver\).*/\1/p" docs/variables.yml)
 next=$(printf '%s\n' "$latest" | awk -F. '{ printf "%d.%d.%d\n%d.%d.0\n%d.0.0\n", $1, $2, $3 + 1, $1, $2 + 1, $1 + 1 }')
 candidates=$(printf '%s\n%s\n%s\n' "$release" "$branches" "$next" | sort -uV)
@@ -60,8 +67,9 @@ for v in $(printf '%s\n%s\n' "$release" "$linked" | sort -uV); do
     args="$args --exclude '/ReleaseNotes/${rn_prefix}${re}\.md(#.*)?\$'"
     notice "Skipped links to $rn_dir/$rn_prefix$v.md: version $v is not released and its release notes aren't merged yet."
   fi
-  args="$args --remap '^https://(github\.com/$repo/(blob|tree)|raw\.githubusercontent\.com/$repo)/v${re}(/|\$) file://$root/'"
-  args="$args --exclude '^https://github\.com/$repo/releases/tag/v${re}\$'"
+  # (?i): GitHub URLs are case-insensitive, so a link may spell the repo or host in any case.
+  args="$args --remap '(?i)^https://(github\.com/$repo/(blob|tree|raw)|raw\.githubusercontent\.com/$repo)/v${re}(/|\$) file://$root/'"
+  args="$args --exclude '(?i)^https://github\.com/$repo/releases/tag/v${re}/?\$'"
   notice "Checked GitHub links to v$v against this checkout: the tag doesn't exist yet."
 done
 
