@@ -1,40 +1,8 @@
-# High availability
+# Configure high availability
 
-High availability (HA) keeps your PostgreSQL database accessible when a Pod or node fails. With Percona Operator for PostgreSQL, HA comes from multiple PostgreSQL members in one cluster, [Patroni :octicons-link-external-16:](https://patroni.readthedocs.io/) for automated failover, and PostgreSQL streaming replication for data consistency.
+A cluster that the Operator deploys is highly available by default: Patroni fails over to a replica when the primary fails. This page shows how to change that behavior: turn on synchronous replication, and keep logical replicas working after a failover.
 
-Adding members can also increase read capacity. That is a [horizontal scaling](scaling-horizontal.md) concern. This document focuses on keeping the cluster alive and consistent through failures.
-
-## Understand cluster members
-
-A PostgreSQL cluster includes:
-
-* A **primary** that handles all write operations and streams changes to standbys.
-* One or more **standbys** (replicas) that continuously receive and replay changes from the primary. If the primary fails, Patroni can promote a standby to become the new primary.
-
-Standbys can also serve read-only traffic, depending on how you expose the cluster. See [Exposing cluster](expose.md). If you pool reads through pgBouncer, read about the [limitation after a failover](expose.md#known-limitation-connections-are-not-re-routed-after-a-failover).
-
-## Choose a replication mode
-
-The Operator uses PostgreSQL streaming replication to keep standbys up to date.
-
-By default, the cluster uses **asynchronous replication**: the primary sends changes to standbys but does not wait for confirmation before committing. That favors performance, with a small risk that transactions not yet copied to a standby are lost if the primary fails.
-
-**Synchronous replication** is also supported: the primary waits for at least one standby to acknowledge the data before committing. That reduces the risk of data loss and can add latency on writes. See [Configure synchronous replication](#configure-synchronous-replication).
-
-See [Failover and recovery](debug-failover.md) for the recovery time and data-loss window of each failure scenario under both replication modes, before you choose.
-
-## Size your high availability cluster
-
-* **Minimum:** 2 PostgreSQL members can provide basic failover, but either loss hurts availability and data safety. This size does not give strong protection against split-brain style failure modes.
-* **Recommended:** **3 or more** PostgreSQL members for production HA.
-
-For how to add or remove members, see [Scale horizontally](scaling-horizontal.md).
-
-## Place Pods for resilience
-
-Extra members only help if they do not all fail together. Use [anti-affinity, topology spread constraints, and tolerations](constraints.md) so PostgreSQL Pods land on different Kubernetes nodes or availability zones when your cluster topology allows it.
-
-The Operator and Kubernetes scheduler work together on placement; affinity rules are part of a production HA design, not an optional extra.
+To understand the cluster topology, the replication modes and how failover works before you change them, see [About high availability and topology](ha-topology.md).
 
 ## Configure synchronous replication
 
