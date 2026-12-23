@@ -8,7 +8,7 @@ unsuccessful by the Operator because of the timeout.
 The pgBackRest tool used by the Operator solves this problem
 by using the [WAL asynchronous archiving :octicons-link-external-16:](https://pgbackrest.org/user-guide-centos7.html#async-archiving) feature.
 
-Asynchronous archiving is enabled by default in the `pgBackRest` configuration. It requires the spool path to store transient data. The spool path may differ depending on the image and version. An example spool path is `/pgdata/pgbackrest-spool`. 
+The Operator enables asynchronous archiving by default. The exception is a cluster with [WAL encryption](encryption.md#wal-encryption) turned on in `extensions.pg_tde.walEncryption`: there the Operator turns asynchronous archiving off, because it doesn't work with encrypted WAL. Asynchronous archiving requires the spool path to store transient data. The spool path may differ depending on the image and version. An example spool path is `/pgdata/pgbackrest-spool`. 
 
 You can further fine-tune asynchronous archiving by setting the max number of parallel processes for `archive-push` and `archive-get` commands.
 

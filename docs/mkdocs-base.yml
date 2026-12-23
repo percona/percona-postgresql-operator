@@ -276,24 +276,29 @@ nav:
             - Make a backup:
               - Scheduled backup: backups-schedule.md
               - On-demand backup: backups-ondemand.md
-            - Restore from a full backup:
-              - Restore options: backups-restore.md
-              - To the same cluster (in-place restore): backups-restore-inplace.md
-              - To a new cluster (cluster clone): backups-clone.md
-            - Point-in-time recovery: 
+            - Restore:
+              - "Restore options": backups-restore.md
+              - "Restore to the same cluster (in-place)": backups-restore-inplace.md
+              - Restore to a new cluster (cluster clone):
+                - "Overview": backups-clone.md
+                - "Clone from an existing cluster": backups-clone-cluster.md
+                - "Clone from cloud storage": backups-clone-cloud.md
+                - "Clone from data volumes": backups-clone-volumes.md
+            - Point-in-time recovery:
               - "About point-in-time recovery": backups-pitr.md
-              - In-place restore with point-in-time recovery: backups-pitr-inplace.md
-              - Cluster clone with point-in-time recovery: backups-pitr-cluster-clone.md
+              - "Point-in-time recovery to the same cluster": backups-pitr-inplace.md
+              - "Point-in-time recovery to a new cluster": backups-pitr-cluster-clone.md
             - PVC snapshots:
               - "About PVC snapshots": backups-pvc-snapshots.md
               - "Configure PVC snapshots": backups-pvc-setup.md
               - "Configure PVC snapshots on EKS": backups-pvc-setup-eks.md
               - "Use PVC snapshots": backups-pvc-usage.md
-            - "Backup encryption": backup-encryption.md
-            - "Speed up backups": async-archiving.md
-            - "Backup retention": backup-retention.md
-            - backups-delete.md
-            - backups-disable.md
+            - Manage backups:
+              - "Backup retention": backup-retention.md
+              - "Backup encryption": backup-encryption.md
+              - "Asynchronous WAL archiving": async-archiving.md
+              - "Delete a backup": backups-delete.md
+              - "Disable backups": backups-disable.md
           - Disaster recovery:
             - "Deploy a standby cluster based on backups": standby-backup.md
             - "Deploy a standby cluster based on streaming replication": standby-streaming.md
@@ -363,6 +368,7 @@ nav:
           - "Check storage": debug-storage.md
           - "Exec into the container": debug-shell.md
           - "Check the logs": debug-logs.md
+          - "Troubleshoot backup failures": debug-backups.md
           - "Troubleshoot restore failures": debug-restore.md
           - "Manage a database manually": manage-manually.md
           - reinit.md

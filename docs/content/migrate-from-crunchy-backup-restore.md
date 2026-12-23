@@ -357,9 +357,9 @@ Now the repository contains every write. Create the Percona cluster in the next 
 1. Edit the `deploy/cr.yaml` manifest and specify the following:
 
     1. Set `spec.postgresVersion` to the same major version as `crunchy-source`.
-    2. The `spec.dataSource.pgbackrest` configuration to reference the Secret with the credentials to the object store and to point at the **same** repository path and object store settings as the Crunchy repository you back up to. See [Clone from S3 storage](backups-clone.md#clone-from-s3-storage) for these options.
+    2. The `spec.dataSource.pgbackrest` configuration to reference the Secret with the credentials to the object store and to point at the **same** repository path and object store settings as the Crunchy repository you back up to. See [Clone from S3 storage](backups-clone-cloud.md#clone-from-s3-storage) for these options.
 
-        The repository name in `repo.name` and the `repo<N>-` prefix of the options in `global` and in the Secret must match each other. They don't need to match the repository name on Crunchy. For example, to restore from a Crunchy `repo2` with the default path, either use `repo2` everywhere (`repo.name: repo2`, `repo2-path: /pgbackrest/repo2`, and `repo2-s3-key` in the Secret), or use `repo1` everywhere and set `repo1-path: /pgbackrest/repo2`. See [Match the repository number](backups-clone.md#match-the-repository-number) for details.
+        The repository name in `repo.name` and the `repo<N>-` prefix of the options in `global` and in the Secret must match each other. They don't need to match the repository name on Crunchy. For example, to restore from a Crunchy `repo2` with the default path, either use `repo2` everywhere (`repo.name: repo2`, `repo2-path: /pgbackrest/repo2`, and `repo2-s3-key` in the Secret), or use `repo1` everywhere and set `repo1-path: /pgbackrest/repo2`. See [Match the repository number](backups-clone-cloud.md#match-the-repository-number) for details.
 
     3. Under `spec.backups.pgbackrest`, use a **different** `repo<N>-path` than the Crunchy cluster so new backups do not overwrite the migration archive.
     4. Set the storage size in `spec.instances[].dataVolumeClaimSpec` so that it fits the Crunchy data and WAL. The default `deploy/cr.yaml` requests only 1Gi.

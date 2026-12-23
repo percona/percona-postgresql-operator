@@ -24,6 +24,12 @@ export NAMESPACE=<namespace>
 
 ## Make a full restore from the latest backup (default)
 
+By default, the Operator restores the latest backup of any type: full, differential, or incremental. PostgreSQL then replays all archived WAL, so the restored data also includes changes made after the backup.
+
+!!! note
+
+    This restore doesn't undo an accidental change, such as a dropped table, if its WAL is already archived. To return to the moment before the change, make a [point-in-time restore](backups-pitr-inplace.md).
+
 Specify the following options in the `deploy/restore.yaml` configuration file for the `PerconaPGRestore` object:
 
 * `pgCluster` - the name of your cluster,
@@ -48,9 +54,21 @@ Start the restore process:
 kubectl apply -f deploy/restore.yaml -n $NAMESPACE
 ```
 
+Check the restore status:
+
+```bash
+kubectl get pg-restore restore1 -n $NAMESPACE
+```
+
+The `Succeeded` status means that the data is restored. The database Pods are still starting at this point. Before you reconnect your applications, wait until the cluster status is `ready`:
+
+```bash
+kubectl get pg cluster1 -n $NAMESPACE
+```
+
 ## Restore from a specific backup
 
-When you have multiple backups, the Operator restores the [latest full backup](#make-a-full-restore-from-the-latest-backup-default) by default.
+When you have multiple backups, the Operator restores the [latest backup of any type](#make-a-full-restore-from-the-latest-backup-default) by default.
 
 If you want to restore from a specific previous backup, use the `--set` option with the backup label. 
 

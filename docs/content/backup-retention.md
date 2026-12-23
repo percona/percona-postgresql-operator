@@ -38,3 +38,17 @@ backups:
         repo1-retention-diff: "3"
         ...
 ```
+
+## How retention applies to your backups
+
+* pgBackRest applies retention after each successful backup in a repository, through its [`expire-auto` option :octicons-link-external-16:](https://pgbackrest.org/configuration.html#section-backup/option-expire-auto), which is on by default. Scheduled and on-demand backups run the same backup command, so retention covers both.
+* Every full backup in the repository counts toward `retention-full`, including on-demand ones and the initial backup the Operator makes when it creates the cluster. For example, with `repo1-retention-full: "2"`, an on-demand full backup before an upgrade can expire your oldest scheduled full backup, together with the differential and incremental backups that depend on it.
+* Backups expire only when a new backup succeeds in that repository. If backups stop or keep failing, nothing expires. Setting or changing a retention option doesn't delete any backups until then.
+* When a backup expires, the Operator also deletes its `pg-backup` object. This can happen with a delay.
+* Each repository counts only its own backups. Set retention for each repository with its own `repoN-retention-*` options.
+* Retention doesn't cover [PVC snapshots](backups-pvc-snapshots.md). Delete old snapshots yourself.
+
+## See also
+
+* [Schedule backups](backups-schedule.md) to make the backups that retention keeps in check.
+* [Delete a backup](backups-delete.md) to remove a specific backup before retention does.
