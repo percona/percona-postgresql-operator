@@ -110,6 +110,33 @@ $ kubectl kuttl test --config e2e-tests/kuttl.yaml --test "^init-deploy\$" --ski
 
 Replace `init-deploy` with the name of the test you want to run. 
 
+#### E2e tests on a pull request
+
+Jenkins runs the `pr` suite of `e2e-tests/tests.yaml` on GKE for every PR push (`e2e-tests/select-tests.sh list --suite pr --platform gke` prints the list).
+
+A repository collaborator can choose what runs with a PR comment. Jenkins starts a build for the comment within seconds; comments from other users are ignored.
+
+| Comment | What runs |
+| ------- | --------- |
+| `/run init-deploy scaling` or `/run tests=init-deploy,scaling` | Only these tests, also when they already passed on this commit |
+| `/run group=backup` or `/run groups=backup,pitr` | The PR suite tests of these groups (`groups:` in `tests.yaml`) |
+| `/run init-deploy groups=tls` | Tests and groups together |
+| `/retest` (or plain `/run`) | The tests that did not pass on this commit yet, like Build Now in Jenkins |
+
+Rules:
+
+- Only the first line of the comment counts, and it must start with the command. Text on the next lines is ignored.
+- A malformed comment (for example `/run Init-Deploy` or `/retest init-deploy`) starts nothing and gets no reply. A test or group name that is not in the PR suite gets a reply on the PR and starts no tests.
+- A new build stops the build still running on the same PR. Use `/retest` afterwards to run what is left.
+- Editing a command comment starts a new build.
+
+Labels:
+
+- `only-targeted-e2e-tests`: push builds skip e2e tests. The Jenkins check stays failed until a `/run` or `/retest` build passes on the PR's latest commit, so every new push needs a new run before merge. A push that changes only `.e2eignore` paths keeps the previous green result.
+- `skip-e2e-tests`: push builds skip e2e tests, with no merge gate.
+
+A test that failed on a PR keeps the Jenkins check failed until it passes, also after new pushes and when a later `/run` of other tests passes. The test report comment lists these tests with a `/run` command to rerun them. Failures of tests that are no longer in the PR suite (renamed or removed) are ignored.
+
 ### 3. Contributing to documentation
 
 The documentation sources are in the [`docs/`](docs/) directory of this repository. If your change affects how users install, configure or operate the Operator, update the docs in the same pull request.
