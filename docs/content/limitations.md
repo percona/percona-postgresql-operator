@@ -11,7 +11,7 @@ This page describes known limitations of Percona Operator for PostgreSQL. Unders
 
 * Logical replicas require Operator 3.1.0 or later and PostgreSQL 17 or later. See [Deploy a logical replica](logical-replication.md).
 * Patroni does not manage logical replicas and does not promote them.
-* Failover often breaks replication because slots stay on the old primary. [Reseed](logical-replication.md#reseed-a-logical-replica) the replica, or see [Logical replicas and failover](ha-deploy.md#logical-replicas-and-failover).
+* Failover often breaks replication because slots stay on the old primary. [Reseed](logical-replication.md#reseed-a-logical-replica) the replica, or see [Logical replicas and failover](logical-replication.md#logical-replicas-and-failover).
 * An in-place restore invalidates logical replicas. Reseed each replica after the restore.
 * A major upgrade invalidates logical replicas. Before you upgrade, ensure the replication is healthy. Otherwise, remove the replica. After the upgrade, reseed each replica. See [Major version upgrade](update-db-major.md).
 * A failed bootstrap does not retry on the same volume. Remove the replica from the spec, wait until it leaves status, then add it back.
@@ -53,7 +53,7 @@ To recover, you must manually [reinitialize the replica](reinit.md#reinitialize-
 
 ## Data management
 
-* Tablespace deletion is not automated; you must remove all objects in all databases using the tablespace before dropping it. For details, see [Delete existing tablespaces](tablespaces.md#deleting-an-existing-tablespace).
+* Tablespace deletion is not automated; you must remove all objects in all databases using the tablespace before dropping it. For details, see [Delete a tablespace](tablespaces.md#delete-a-tablespace).
 
 ## Data-at-rest encryption (`pg_tde`)
 
