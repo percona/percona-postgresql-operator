@@ -1,57 +1,31 @@
-# Using PostgreSQL tablespaces with Percona Operator for PostgreSQL
+# Use tablespaces
 
-Tablespaces allow DBAs to store a database on multiple file systems within the
-same server and to control where (on which file systems) specific parts of the
-database are stored. You can think about it as if you were giving names to your
-disk mounts and then using those names as additional parameters when creating
-database objects.
+A tablespace lets PostgreSQL store some tables, indexes or databases outside the main data directory, on a separate volume. Use tablespaces to:
 
-PostgreSQL supports this feature, allowing you to
-*store data outside of the primary data directory*, and Percona Operator for PostgreSQL is a good
-option to bring this to your Kubernetes environment when needed.
+* put heavily used tables or indexes on fast storage, and archive data on cheaper, slower storage;
+* add space when the data volume is full and you can't expand it;
+* keep a tablespace layout when you move an existing database to Kubernetes.
 
-## Possible use cases
+To place whole Pods on specific nodes or storage instead, use [Pod scheduling constraints](constraints.md).
 
-The most obvious use case for tablespaces is performance optimization. You place
-appropriate parts of the database on fast but expensive storage and engage
-slower but cheaper storage for lesser-used database objects. The classic example
-would be using an SSD for heavily-used indexes and using a large slow HDD for
-archive data.
+![Each tablespace is a separate Persistent Volume, mounted into the database container under /tablespaces](assets/images/tablespaces.svg)
 
-Of course, the Operator [already provides](constraints.md) you with
-[traditional Kubernetes approaches](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/)
-to achieve this on a per-Pod basis (Tolerations, etc.). But if you would like to
-go deeper and make such differentiation at the level of your database objects
-(tables and indexes), tablespaces are exactly what you would need for that.
+Setting up a tablespace takes two steps:
 
-Another well-known use case for tablespaces is quickly adding a new partition to
-the database cluster when you run out of space on the initially used one and
-cannot extend it (which may look less typical for cloud storage). Finally, you
-may need tablespaces when migrating your existing architecture to the cloud.
+1. **In the Custom Resource**, you add a tablespace volume. The Operator creates the volume and mounts it into every PostgreSQL Pod of the instance set.
+2. **In PostgreSQL**, you create the tablespace on that volume and then place tables, indexes or databases in it.
 
-Each tablespace created by Percona Operator for PostgreSQL corresponds to a
-separate Persistent Volume, mounted in a container to the `/tablespaces`
-directory.
+## Before you start
 
-![image](assets/images/tablespaces.svg)
+* A running cluster. The examples use `cluster1`.
 
-## Creating a new tablespace
+## Add tablespace storage
 
-To provide a new tablespace for your database in Kubernetes, you should do the following:
-
-1. Configure the new tablespace storage with the Operator,
-2. Create database objects in this tablespace with PostgreSQL.
-
-### Configure the new tablespace storage with the Operator
-
-Modify the Custom Resource and configure the [spec.instances.tablespaceVolumes](operator.md#instancestablespacevolumesname) section
-for tablespaces.
+Configure the volume in the [`spec.instances.tablespaceVolumes`](operator.md#instancestablespacevolumesname) section of the instance set. The `name` must start with a lowercase letter and contain only lowercase letters and digits. It becomes part of the volume name and of the mount path `/tablespaces/<name>`.
 
 === ":simple-kubernetes: kubectl"
 
-    1. Edit the `deploy/cr.yaml` configuration file. Specify the volume name, access mode and resource requests. Refer to [official Kubernetes documentation on Persistent Volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) for details.
-
-        This example configuration shows how to create tablespace storage 1Gi in size:
+    1. Edit the `deploy/cr.yaml` file. Specify the volume name, access mode and size. This example creates a 1 GiB volume named `user`. See [Persistent Volumes :octicons-link-external-16:](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) in the Kubernetes documentation for the other options:
 
         ```yaml
         spec:
@@ -66,12 +40,12 @@ for tablespaces.
                     requests:
                       storage: 1Gi
         ```
-      
+
     2. Apply the configuration:
 
         ```bash
         kubectl apply -f deploy/cr.yaml -n <namespace>
-        ```  
+        ```
 
 === ":simple-helm: Helm"
 
@@ -83,7 +57,7 @@ for tablespaces.
        
         Refer to [official Kubernetes documentation on Persistent Volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) for details. 
      
-        This example configuration shows how to create tablespace storage 1Gb in size:
+        This example configuration shows how to create tablespace storage 1 GiB in size:
      
         ```yaml title="my-values.yaml"
         instances:
@@ -140,26 +114,27 @@ for tablespaces.
                 name: user
             ```
 
-After you apply the new configuration, the new `/tablespaces/user/` mountpoint will appear for your database. Please take into
-account that if you add your new tablespace to the already existing PostgreSQL
-cluster, it may take time for the Operator to create Persistent Volume Claims
-and get Persistent Volumes actually mounted.
+The Operator creates a volume for each PostgreSQL instance of the set and mounts it at `/tablespaces/user`. To mount the new volumes on an existing cluster, the Operator restarts the database Pods of the instance set one at a time. It restarts the standbys first, then switches the primary to a standby that already runs with the change, and restarts the former primary last. Writes stop for a short time while the primary changes. During that time, clients that connect through pgBouncer can get `server login has been failing, cached error: ... (server_login_retry)` from some pgBouncer Pods.
 
-Now you should actually create your tablespace on this volume with the
-`CREATE TABLESPACE <tablespace name> LOCATION <mount point>` command, and then
-create objects in it (of course, your user should have appropriate `CREATE`
-privileges to make it possible):
+## Create a tablespace in PostgreSQL
 
-```sql
-CREATE TABLESPACE user121
-LOCATION '/tablespaces/user/data';
+Connect to the primary as a superuser. Get the primary Pod and start `psql`:
+
+```bash
+PRIMARY=$(kubectl get pod -n <namespace> \
+  -l postgres-operator.crunchydata.com/cluster=cluster1,postgres-operator.crunchydata.com/role=primary \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl exec -it -n <namespace> "$PRIMARY" -c database -- psql
 ```
 
-Now when the tablespace is created you can append `TABLESPACE <tablespace_name>`
-to your `CREATE` SQL statements to implicitly create tables, indexes, or even
-entire databases in specific tablespace.
+Create the tablespace in the `data` directory of the mount point, `/tablespaces/<name>/data`:
 
-Let’s create an example table in the already mentioned `user121` tablespace:
+```sql
+CREATE TABLESPACE user121 LOCATION '/tablespaces/user/data';
+```
+
+Then create objects in it. Add `TABLESPACE <tablespace-name>` to `CREATE TABLE`, `CREATE INDEX` or `CREATE DATABASE`:
 
 ```sql
 CREATE TABLE products (
@@ -169,39 +144,48 @@ CREATE TABLE products (
 TABLESPACE user121;
 ```
 
-It is also possible to set a default tablespace with the
-`SET default_tablespace = <tablespace_name>;` statement. It will affect all
-further `CREATE TABLE` and `CREATE INDEX` commands without an explicit
-tablespace specifier, until you unset it with an empty string.
+The user who creates objects in the tablespace needs the `CREATE` privilege on it. To make a tablespace the default for later `CREATE TABLE` and `CREATE INDEX` statements in a session, run `SET default_tablespace = user121;`. Set it to an empty string to go back to the default.
 
-As you can see, Percona Operator for PostgreSQL simplifies tablespace creation by carrying on all
-necessary modifications with Persistent Volumes and Pods. The same would not be
-true for the deletion of an already existing tablespace, which is not automated,
-neither by the Operator nor by PostgreSQL.
+## Verify
 
-## Deleting an existing tablespace
-
-Deleting an existing tablespace from your database in Kubernetes also involves
-two parts:
-
-* Delete related database objects and tablespace with PostgreSQL,
-* Delete tablespace storage in Kubernetes.
-
-To make tablespace deletion with PostgreSQL possible, you should make this
-tablespace empty (it is impossible to drop a tablespace until
-*all objects in all databases using this tablespace* have been removed).
-Tablespaces are listed in the `pg_tablespace` table, and you can use it to
-find out which objects are stored in a specific tablespace. The example command
-for the `lake` tablespace will look as follows:
+List the tablespaces and their locations:
 
 ```sql
-SELECT relname FROM pg_class WHERE reltablespace=(SELECT oid FROM pg_tablespace WHERE spcname='user121');
+SELECT spcname, pg_tablespace_location(oid) FROM pg_tablespace;
 ```
 
-When your tablespace is empty, you can log in to the
-*PostgreSQL Primary instance* as a *superuser*, and then execute the
-`DROP TABLESPACE <tablespace_name>;` command.
+The tablespace appears with the location `/tablespaces/user/data`.
 
-Now, when the PostgreSQL part is finished, you can remove the tablespace entry
-from the `tablespaceStorages` section (don’t forget to run the
-`kubectl apply -f deploy/cr.yaml` command to apply changes).
+## Delete a tablespace
+
+Neither the Operator nor PostgreSQL deletes a tablespace for you. PostgreSQL drops a tablespace only when no object in any database uses it.
+{.power-number}
+
+1. Find the objects in the tablespace. Run the query in each database that may use it:
+
+    ```sql
+    SELECT relname FROM pg_class
+    WHERE reltablespace = (SELECT oid FROM pg_tablespace WHERE spcname = 'user121');
+    ```
+
+2. Drop or move these objects. For example, `ALTER TABLE products SET TABLESPACE pg_default;` moves a table back to the main data directory.
+
+3. As a superuser on the primary, drop the tablespace:
+
+    ```sql
+    DROP TABLESPACE user121;
+    ```
+
+4. Remove the volume from the `tablespaceVolumes` section of the Custom Resource and apply it. To unmount the volume, the Operator restarts the database Pods of the instance set one at a time. It restarts the standbys first, then switches the primary to a standby that already runs with the change, and restarts the former primary last. Writes stop for a short time while the primary changes, about 10 seconds in a test on a small cluster. During that time, clients that connect through pgBouncer can get `server login has been failing, cached error: ... (server_login_retry)` from some pgBouncer Pods.
+
+5. The volumes stay after you remove them from the Custom Resource. If you add a tablespace volume with the same name later, the Operator reuses them. To free the storage, delete them. Their names end with `-<name>-tablespace`, for example `cluster1-instance1-abcd-user-tablespace`:
+
+    ```bash
+    kubectl get pvc -n <namespace> | grep -- '-user-tablespace'
+    kubectl delete pvc <pvc-name> -n <namespace>
+    ```
+
+## See also
+
+* [Known limitations](limitations.md#data-management) for tablespace deletion.
+* [Scale storage](scaling-vertical.md#scale-storage) to grow the main data volume instead.

@@ -73,6 +73,8 @@ Following feature gates are present:
 
 2. `BackupSnapshots=true` - Enables [PVC snapshot support](backups-pvc-snapshots.md) for backups and restores. When enabled and configured in the cluster Custom Resource, the Operator creates volume snapshots in coordination with pgBackRest backups, enabling much faster backups and restores for large datasets. Available as of Operator version 2.9.0.
 
+3. `TablespaceVolumes` - Enables tablespace volumes. The Operator turns this gate on by default, so you don't need to set it. With `TablespaceVolumes=false`, the Operator ignores the `tablespaceVolumes` section of the Custom Resource. To learn more, refer to [Use tablespaces](tablespaces.md).
+
 
 **Example configuration:**
 
