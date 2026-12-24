@@ -295,10 +295,13 @@ nav:
             - backups-delete.md
             - backups-disable.md
           - Disaster recovery:
-            - "Deploy a standby cluster based on backups": standby-backup.md
-            - "Deploy a standby cluster based on streaming replication": standby-streaming.md
+            - "Deploy a repo-based standby cluster": standby-backup.md
+            - "Deploy a streaming standby cluster": standby-streaming.md
+            - "Deploy a streaming standby cluster with a repository": standby-streaming-repo.md
+            - "Monitor standby lag": standby-lag.md
+            - "Prepare the DR site for promotion": standby-prepare.md
             - "Fail over to the standby cluster": standby-failover.md
-            - "Swap roles between sites": standby-switchover.md
+            - "Swap roles between the Main and DR sites": standby-switchover.md
           - Scaling and storage:
             - "Horizontal scaling": scaling-horizontal.md
             - "Vertical scaling": scaling-vertical.md

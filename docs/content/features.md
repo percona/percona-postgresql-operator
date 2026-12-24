@@ -34,7 +34,7 @@ The Operator runs pgBackRest in the cluster and archives the write-ahead log (WA
 
 A standby cluster in another namespace or Kubernetes cluster follows your primary site and can take over when that site fails. The [Disaster recovery](standby.md) overview explains the standby types and the recovery point objective.
 
-* **Three replication methods**: replicate [from backups in a shared repository](standby-backup.md), [by streaming replication](standby-streaming.md), or [by streaming with the backup repository as a fallback](standby.md#types-of-standby-clusters) when streaming falls behind.
+* **Three replication methods**: replicate [from backups in a shared repository](standby-backup.md), [by streaming replication](standby-streaming.md), or [by streaming with the backup repository as a fallback](standby-streaming-repo.md) when streaming falls behind.
 * **Lag detection**: the Operator reports how far the standby cluster is behind in the cluster status.
 * **Failover and role swap**: [promote the standby cluster](standby-failover.md) when the primary site fails, or [swap the roles of the sites](standby-switchover.md) for a planned move.
 
