@@ -1,6 +1,6 @@
 # Configure storage for backups
 
-The Operator stores backups in pgBackRest repositories. Each repository is one storage location. You can define up to four, `repo1` to `repo4`, in the `backups.pgbackrest.repos` subsection of the Custom Resource, and use several at once. For example, keep one copy on a volume in the cluster and another in a bucket in a different region. To learn how repositories fit into backups, see [About backups](backups.md#backup-repositories).
+The Operator stores backups in pgBackRest repositories. Each repository is one storage location. You can define up to four, `repo1` to `repo4`, in the `backups.pgbackrest.repos` subsection of the Custom Resource, and use several at once. For example, keep one copy on a volume in the cluster and another in a bucket in a different region. To learn how repositories fit into backups, see [Backup and restore](backups.md#backup-repositories).
 
 ## Choose your storage
 
