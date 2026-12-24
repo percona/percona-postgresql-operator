@@ -1,74 +1,59 @@
-# Failover
+# Fail over to the standby cluster
 
-Promote the standby cluster when the Main site is lost, for example after an outage of its Kubernetes cluster or region. The promotion makes the standby cluster writable, and it starts to push Write Ahead Logs (WALs) to the pgBackRest repository.
+Promote the standby cluster when the Main site is lost, for example after an outage of its Kubernetes cluster or region. After the promotion, the standby cluster starts accepting writes and it starts to push write-ahead logs (WAL) to the pgBackRest repository.
 
 Before you promote, make sure that the Main site can't accept writes. A Main site that you can't reach isn't necessarily down: the network can be split, or the site can come back after the promotion. Then both clusters run as primary and accept writes. This is a [split brain](#split-brain). To avoid it, shut down or delete the Main cluster before you promote the standby cluster.
 
-The examples on this page use the `main` cluster and the `dr` cluster from the [streaming replication tutorial](standby-streaming.md). Set the namespaces of your clusters once, and you can run the commands as they are:
+## Before you start
 
-```bash
-export MAIN_NAMESPACE=main-pg
-export DR_NAMESPACE=dr-pg
-```
+* A standby cluster at the DR site. The examples use the `main` cluster and the `dr` cluster from the setup guides, such as [Deploy a streaming standby cluster](standby-streaming.md).
+* Confirmation that the Main site can't accept writes: its cluster is shut down or deleted, or its site is gone.
+* The namespaces of both clusters in environment variables, so that you can run the commands as they are:
+
+    ```bash
+    export MAIN_NAMESPACE=main-pg
+    export DR_NAMESPACE=dr-pg
+    ```
 
 ## Prepare the user passwords
 
-Do this before you promote, and preferably when you set up the standby. A standby cluster replicates the users and their passwords from the Main site. While the cluster is read-only, the Operator doesn't apply the passwords from the Disaster Recovery (DR) cluster's own user Secrets. When you promote the cluster, the Operator sets the password of every user in `spec.users` to the value in the DR Secret `<cluster-name>-pguser-<user-name>`. If that value differs from the Main site password, applications that use the Main site credentials can't log in after the promotion.
-
-If you don't set `spec.users`, there is nothing to copy. The DR cluster creates its own default user and database and leaves the default user of the Main site untouched, so the Main site credentials keep working.
-
-For each user that you define in `spec.users`, copy the password from the Main site Secret to the DR Secret:
-
-```bash
-PASSWORD_B64=$(kubectl get secret main-pguser-<user-name> -n "${MAIN_NAMESPACE}" \
-  -o jsonpath='{.data.password}')
-
-kubectl patch secret dr-pguser-<user-name> -n "${DR_NAMESPACE}" \
-  -p "{\"data\":{\"password\":\"${PASSWORD_B64}\"},\"stringData\":{\"verifier\":\"\"}}"
-```
-
-The command copies the encoded value as it is, so passwords with quotes, backslashes or non-ASCII characters stay intact. The Operator rebuilds the `verifier` from the new password within a few seconds.
-
-The Operator creates the DR Secret together with the DR cluster, so you can run these commands right after you deploy the standby. The change takes effect when you promote the cluster.
+Before you promote, make sure that the DR site has the user passwords and the pgBouncer password of the Main site. Otherwise, applications and pgBouncer can't log in to the new primary. If you didn't copy them when you deployed the standby, follow [Prepare the DR site for promotion](standby-prepare.md) now.
 
 ### Copy the pgBouncer password
 
-pgBouncer logs in to PostgreSQL as the `_crunchypgbouncer` user. Its password is in the Secret `<cluster-name>-pgbouncer`. When you promote the DR cluster, the Operator applies this user from the DR Secret, in the same way as the other users. Therefore, copy the pgBouncer password from the Main site to the DR site, so that both sites use the same one. This ensures that pgBouncer can authenticate in the new primary:
-
-```bash
-PGBOUNCER_PASSWORD_B64=$(kubectl get secret main-pgbouncer -n "${MAIN_NAMESPACE}" \
-  -o jsonpath='{.data.pgbouncer-password}')
-
-PGBOUNCER_VERIFIER_B64=$(kubectl get secret main-pgbouncer -n "${MAIN_NAMESPACE}" \
-  -o jsonpath='{.data.pgbouncer-verifier}')
-
-kubectl patch secret dr-pgbouncer -n "${DR_NAMESPACE}" \
-  -p "{\"data\":{\"pgbouncer-password\":\"${PGBOUNCER_PASSWORD_B64}\",\"pgbouncer-verifier\":\"${PGBOUNCER_VERIFIER_B64}\"}}"
-```
-
-Copy the password and the verifier together. If you copy only the password, the Operator applies the old DR verifier when it promotes the cluster, and pgBouncer can't log in after you swap back. Don't set the verifier to an empty string, as you do for the user Secrets. The Operator then generates a new pgBouncer password and discards the one that you copied.
-
-Repeat the copy after you change a password on the Main site. Clear the verifier after a promotion only if the passwords on the two sites differ. If they differ, for example because a password changed on one site after you copied it, see [Swap back](standby-switchover.md#swap-back).
+Copy the pgBouncer password and its verifier together. See [Copy the pgBouncer password](standby-prepare.md#copy-the-pgbouncer-password).
 
 ## Promote the standby
 
-Once the primary is down or inactive, promote the standby through changing the corresponding section:
+Once the Main site can't accept writes, set `standby.enabled` to `false` in the Custom Resource of the DR cluster, for example:
 
-```yaml
-spec:
-  standby:
-    enabled: false
+```bash
+kubectl patch pg dr -n "${DR_NAMESPACE}" --type=merge \
+  -p '{"spec":{"standby":{"enabled":false}}}'
 ```
 
 You can leave the other `standby` options, such as `host` and `repoName`, in the Custom Resource. The Operator ignores them when `standby.enabled` is `false`. They apply again if you set `enabled` back to `true`.
-
-Check that `SELECT pg_is_in_recovery();` returns `f`. Now you can start writing to the cluster.
 
 The cluster status is `ready` before and during the promotion, so don't use it as a signal. About 10 seconds after the promotion, the Operator applies the user passwords from the DR Secrets. Applications that connect through pgBouncer can fail to log in for up to 30 seconds.
 
 The Operator doesn't run scheduled backups while the cluster is a standby, and starts them after the promotion.
 
 If both sites are healthy and you want to exchange their roles, follow [Swap roles between the Main and DR sites](standby-switchover.md) instead. A planned swap loses no data.
+
+## Verify
+
+1. Get the primary Pod of the DR cluster and check that it accepts writes. The command returns `f`:
+
+    ```bash
+    DR_PRIMARY=$(kubectl get pod -n "${DR_NAMESPACE}" \
+      -l postgres-operator.crunchydata.com/cluster=dr,postgres-operator.crunchydata.com/role=primary \
+      -o jsonpath='{.items[0].metadata.name}')
+
+    kubectl exec -n "${DR_NAMESPACE}" "${DR_PRIMARY}" -c database -- \
+      psql -t -A -c "SELECT pg_is_in_recovery();"
+    ```
+
+2. Switch your applications to the DR site.
 
 ## Split brain
 
@@ -108,7 +93,7 @@ DR_PRIMARY=$(kubectl get pod -n "${DR_NAMESPACE}" \
     kubectl exec -n "${DR_NAMESPACE}" "${DR_PRIMARY}" -c database -- patronictl list
     ```
 
-3. For a repo-based standby and for a streaming standby with a repository, both sites may use the same pgBackRest repository. This this case, check whether the old primary still writes WAL to it. Use this check when you can't reach the Main site. `pgbackrest info` isn't enough. After a promotion, it lists the backup that the Operator takes after the promotion, whether the old primary still runs or not, and it doesn't show which site wrote the WAL. First, list the WAL directories. The output has one directory for each PostgreSQL version, for example `18-1`:
+3. For a repo-based standby and for a streaming standby with a repository, both sites may use the same pgBackRest repository. In this case, check whether the old primary still writes WAL to it. Use this check when you can't reach the Main site. `pgbackrest info` isn't enough. After a promotion, it lists the backup that the Operator takes after the promotion, whether the old primary still runs or not, and it doesn't show which site wrote the WAL. First, list the WAL directories. The output has one directory for each PostgreSQL version, for example `18-1`:
 
     ```bash
     kubectl exec -n "${DR_NAMESPACE}" "${DR_PRIMARY}" -c database -- \
@@ -128,7 +113,7 @@ Checks 1 and 2 are the reliable ones when you can reach both sites. The cluster 
 
 ### Recover from split brain
 
-The recovery steps depend on the type of your [standby cluster](standby.md#types-of-standby-clusters):
+The recovery steps depend on the type of your [standby cluster](standby.md#choose-a-standby-type):
 
 * For a repo-based standby and for a streaming standby with a repository, both sites share the pgBackRest repository. Follow [Recover a repo-based standby or a streaming standby with a repository](#recover-a-repo-based-standby-or-a-streaming-standby-with-a-repository).
 * For a streaming standby without a repository, follow [Recover a streaming standby without a repository](#recover-a-streaming-standby-without-a-repository).
@@ -309,7 +294,7 @@ Delete the cluster that you don't keep, together with its volumes, and create it
         port: 5432
     ```
 
-    The deletion keeps the user Secrets, the pgBouncer Secret and your TLS Secrets, so the new standby uses them again. If you deleted them, create the TLS Secrets again before you apply the manifest, as in [Configure DR site](standby-streaming.md#configure-dr-site). Without them, the cluster doesn't start. Then copy the user and pgBouncer passwords from the kept cluster again, as in [Prepare the user passwords](#prepare-the-user-passwords). Otherwise, pgBouncer on the new standby can't log in to PostgreSQL after a promotion.
+    The deletion keeps the user Secrets, the pgBouncer Secret and your TLS Secrets, so the new standby uses them again. If you deleted them, create the TLS Secrets again before you apply the manifest, as in [Configure the DR site](standby-streaming.md#configure-the-dr-site). Without them, the cluster doesn't start. Then copy the user and pgBouncer passwords from the kept cluster again, as in [Prepare the DR site for promotion](standby-prepare.md). Otherwise, pgBouncer on the new standby can't log in to PostgreSQL after a promotion.
 
 4. Check that the new standby is on the timeline of the kept cluster. Get a Pod of the rebuilt cluster, then run:
 
@@ -321,10 +306,12 @@ Delete the cluster that you don't keep, together with its volumes, and create it
 
 ## Automate the failover
 
-Automated failover consists of multiple steps and is outside of the Operator’s scope. There are a few steps that you can take to reduce the Recovery Time Objective (RTO). To detect the failover we recommend having the 3rd site to monitor both DR and Main sites. In this case you can be sure that Main really failed and it is not a network split situation.
+The Operator doesn't fail over between sites. Automating it is up to you, and it shortens the time until the DR site takes over, your recovery time objective (RTO). Two parts need a decision:
 
-Another aspect of automation is to switch the traffic for the application from Main to Standby after promotion. It can be done through various Kubernetes configurations and heavily depends on how your networking and application are designed. The following options are quite common:
+* **Detect that the Main site failed.** Monitor both sites from a third site. Then you can tell a failed Main site from a network split between the sites, and avoid a [split brain](#split-brain).
+* **Switch application traffic to the DR site.** How depends on your network and applications. Common options are a global load balancer from your cloud or vendor, Multi-Cluster Services, which most public clouds offer, and federation or other multi-cluster tools.
 
-1. Global Load Balancer - various clouds and vendors provide their solutions
-2. Multi Cluster Services or MCS - available on most of the public clouds
-3. Federation or other multi-cluster solutions
+## See also
+
+* [Prepare the DR site for promotion](standby-prepare.md) to make sure applications can log in after the next promotion.
+* [Disaster recovery](standby.md) for the standby types and the limits of the Operator.

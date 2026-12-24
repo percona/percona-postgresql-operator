@@ -6,7 +6,7 @@ Stop application writes to the Main site before you start. The swap then loses n
 
 ## What happens to the old primary
 
-The type of your [standby cluster](standby.md#types-of-standby-clusters) decides what the Main site does after DR is promoted:
+The type of your [standby cluster](standby.md#choose-a-standby-type) decides what the Main site does after DR is promoted:
 
 | Standby type | Main site after the swap | What you do |
 | --- | --- | --- |
@@ -30,9 +30,9 @@ export DR_NAMESPACE=dr-pg
     kubectl get pg dr -n "${DR_NAMESPACE}"
     ```
 
-2. For a streaming standby, check that the Main site can reach the DR `-ha` Service and trusts its certificates. The certificates of both sites must be [signed by the same CA](standby-streaming.md#configure-dr-site).
+2. For a streaming standby, check that the Main site can reach the DR `-ha` Service and trusts its certificates. The certificates of both sites must be [signed by the same CA](standby-streaming.md#prepare-the-certificates).
 
-3. Make sure that the DR cluster has the same user passwords and the same pgBouncer password as the Main site. When the Operator promotes DR, it sets the password of each user in `spec.users` and of the pgBouncer user to the value in the DR Secret. Follow [Prepare the user passwords](standby-failover.md#prepare-the-user-passwords) for each user, and [Copy the pgBouncer password](standby-failover.md#copy-the-pgbouncer-password). When the passwords are the same on both sites, pgBouncer can authenticate in the new primary. If the passwords differ, see [Swap back](#swap-back).
+3. Make sure that the DR cluster has the same user passwords and the same pgBouncer password as the Main site. When the Operator promotes DR, it sets the password of each user in `spec.users` and of the pgBouncer user to the value in the DR Secret. Follow [Copy the user passwords](standby-prepare.md#copy-the-user-passwords) for each user, and [Copy the pgBouncer password](standby-prepare.md#copy-the-pgbouncer-password). When the passwords are the same on both sites, pgBouncer can authenticate in the new primary. If the passwords differ, see [Swap back](#swap-back).
 
 4. Make sure you can switch application traffic to the DR site after the swap.
 
@@ -174,7 +174,7 @@ Recreate every PostgreSQL instance of the Main site. The replicas of the old pri
 
 With a streaming source, Patroni rewinds the Main site with `pg_rewind` and no restore is needed. The Main site must trust the DR certificates. This way is for a Main site with one PostgreSQL instance. If your site has replicas, recreate every instance instead.
 
-1. Check that the certificates of the Main site and of the DR site are signed by the same CA, as in [Configure DR site](standby-streaming.md#configure-dr-site). The Main site then trusts the DR certificates, and it keeps its own certificates.
+1. Check that the certificates of the Main site and of the DR site are signed by the same CA, as in [Prepare the certificates](standby-streaming.md#prepare-the-certificates). The Main site then trusts the DR certificates, and it keeps its own certificates.
 
 2. Set the DR `-ha` Service as the standby host of the Main cluster:
 
@@ -202,7 +202,7 @@ kubectl patch secret main-pguser-<user-name> -n "${MAIN_NAMESPACE}" \
   -p '{"stringData":{"verifier":""}}'
 ```
 
-The pgBouncer Secret works differently. If you copied the pgBouncer password and verifier between the sites, as in [Copy the pgBouncer password](standby-failover.md#copy-the-pgbouncer-password), pgBouncer already works. Otherwise, clear the pgBouncer verifier. The Operator then generates a new pgBouncer password and a new verifier, and applies them:
+The pgBouncer Secret works differently. If you copied the pgBouncer password and verifier between the sites, as in [Copy the pgBouncer password](standby-prepare.md#copy-the-pgbouncer-password), pgBouncer already works. Otherwise, clear the pgBouncer verifier. The Operator then generates a new pgBouncer password and a new verifier, and applies them:
 
 ```bash
 kubectl patch secret main-pgbouncer -n "${MAIN_NAMESPACE}" \
@@ -211,4 +211,9 @@ kubectl patch secret main-pgbouncer -n "${MAIN_NAMESPACE}" \
 
 The user passwords from the Main Secrets apply again, and logins through pgBouncer work after about a minute. The pgBouncer passwords of the two sites differ afterwards, so copy the pgBouncer password and verifier again before the next swap.
 
-To keep a user password that you changed on the other site, copy it to the Main Secret first, as in [Prepare the user passwords](standby-failover.md#prepare-the-user-passwords). For the pgBouncer password, see [Copy the pgBouncer password](standby-failover.md#copy-the-pgbouncer-password).
+To keep a user password that you changed on the other site, copy it to the Main Secret first, as in [Copy the user passwords](standby-prepare.md#copy-the-user-passwords). For the pgBouncer password, see [Copy the pgBouncer password](standby-prepare.md#copy-the-pgbouncer-password).
+
+## See also
+
+* [Prepare the DR site for promotion](standby-prepare.md) to keep the passwords the same at both sites before the next swap.
+* [Fail over to the standby cluster](standby-failover.md) when the Main site is lost and a planned swap isn't possible.
