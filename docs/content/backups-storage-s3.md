@@ -1,35 +1,42 @@
 # Amazon S3 storage
 
-To use [Amazon S3 :octicons-link-external-16:](https://aws.amazon.com/s3/) for backups, you need to have the following information: 
+Use [Amazon S3 :octicons-link-external-16:](https://aws.amazon.com/s3/) or an S3-compatible service, such as SeaweedFS, to keep your backups in object storage outside the Kubernetes cluster. If you lose the cluster, you can still restore from the bucket.
 
-* S3 bucket name
-* AWS region where the bucket is located. Check the [Region considerations for pgBackRest](#region-considerations-for-pgbackrest)
-* Authentication to the bucket. You can use one of the following options:
-  
-    * **S3 access keys**. Store your AWS S3 access key and secret key in a Kubernetes Secret and reference it in your cluster configuration. This method works on any Kubernetes platform and requires that you manage the credentials yourself.
-    * **IAM role for Service Accounts** (IRSA). Assign an IAM role to the Kubernetes Service Account used by pgBackRest. With IRSA, you don't need to manage static secrets since AWS automatically provides temporary credentials to the Pod, following best practices for security and rotation.
+## Before you start
 
-* For S3-compatible storage other than native Amazon S3, also specify:
-   
-   * The endpoint - the actual URI to access the bucket 
-   * The URI style — determines how the Operator accesses the bucket. For most S3-compatible providers, you must set the URI style to `path`. This is required for correct operation with most S3-compatible storage endpoints.
+To use Amazon S3 or an S3-compatible service for backups, you need the following:
 
-## Region considerations for pgBackRest
+* A bucket and the region where it is.
+* For S3-compatible storage, the endpoint URL of the service.
+* One way to authenticate to the bucket:
 
-pgBackRest archives write-ahead logs (WAL) to backup storage. If the bucket is in a region far from your PostgreSQL cluster, archiving can lag: a new WAL file must be archived within [60 seconds by default :octicons-link-external-16:](https://www.postgresql.org/docs/current/runtime-config-wal.html#GUC-ARCHIVE-TIMEOUT), and long delays can cause backup and replica issues when the primary restarts. Use the same AWS region for the cluster and the bucket when possible, or replicate the bucket with [Amazon S3 Cross-Region Replication :octicons-link-external-16:](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html).
+    * **S3 access keys** stored in a Kubernetes Secret. This works on any Kubernetes platform and is the only option for S3-compatible services. You manage and rotate the keys yourself.
+    * **[IAM role for Service Accounts (IRSA) :octicons-link-external-16:](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html)** on Amazon EKS. pgBackRest authenticates with the identity of its Pod, and AWS gives it temporary credentials, so you don't store keys.
 
-## Configuration steps {.power-number}
+* The namespace of your cluster in an environment variable:
 
-Select your authentication method below. If you are using S3-compatible storage, follow the "S3 access keys" instructions.
+    --8<-- "set-namespace.txt"
 
-The examples in the following sections use the `repo2` repository name. Use the same name consistently for Secrets, `global` settings, and `repos` in your configuration.
+## Choose the bucket region
+
+pgBackRest archives write-ahead logs (WAL) to the repository all the time, and a backup waits for the WAL it needs. By default, pgBackRest waits up to 60 seconds for each WAL segment to reach the repository, set by its [`archive-timeout` option :octicons-link-external-16:](https://pgbackrest.org/configuration.html#section-archive/option-archive-timeout). A bucket far from your cluster slows archiving, and a backup fails when a segment takes longer than that.
+
+Keep the bucket in the same region as your cluster. To keep a copy in another region, use [Amazon S3 Cross-Region Replication :octicons-link-external-16:](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html).
+
+## Configure the repository
+
+The examples use the repository name `repo2`. Use the same name in the Secret, in `global` and in `repos`.
+
+!!! note
+
+    If you configure both an IAM role and S3 keys in a Secret, pgBackRest uses the keys from the Secret.
 
 === "S3 access keys"
 
-    Follow these steps to authenticate using an AWS S3 access key and secret key. This method works on any Kubernetes environment.
+    Store the keys in a Secret and reference it in the Custom Resource.
     {.power-number}
 
-    1. Encode the S3 credentials and the pgBackRest repository name that you will use for backups. The following example uses `repo2`:
+    1. Encode the S3 credentials for the repository with base64:
 
         === ":simple-linux: Linux"
 
@@ -51,7 +58,7 @@ The examples in the following sections use the `repo2` repository name. Use the 
             EOF
             ```
 
-    2. Create the Secret manifest and set `data.s3.conf` to the encoded string from the previous step. The following is the example of the  `cluster1-pgbackrest-secrets.yaml` configuration file:
+    2. Create the Secret manifest, for example `cluster1-pgbackrest-secrets.yaml`. Set `data.s3.conf` to the encoded string from the previous step:
 
         ```yaml
         apiVersion: v1
@@ -63,28 +70,27 @@ The examples in the following sections use the `repo2` repository name. Use the 
           s3.conf: <base64-encoded-configuration-contents>
         ```
 
-        You can store credentials for several repositories in one Secret by adding separate data keys.
+        To store credentials for several repositories in one Secret, add a data key for each.
 
-    3. Create the Secrets object from this YAML file. Replace `<namespace>` with your namespace:
+    3. Create the Secret:
 
         ```bash
-        kubectl apply -f cluster1-pgbackrest-secrets.yaml -n <namespace>
+        kubectl apply -f cluster1-pgbackrest-secrets.yaml -n $NAMESPACE
         ```
 
-    4. Update `deploy/cr.yaml` Custom Resource manifest:
-       
-        * Reference the Secret in `backups.pgbackrest.configuration`
-        * Provide the backup path in [backups.pgbackrest.global](operator.md#backupspgbackrestglobal) with the pgBackRest `path` option. Specify `repo2-path`.  
-        * For S3-compatible storage:
-          
-            * Set `global.repo2-storage-verify-tls` to `y` to enable TLS verification
-            * Set the [`global.repo2-s3-uri-style` option :octicons-link-external-16:](https://pgbackrest.org/configuration.html#section-repository/option-repo-s3-uri-style) to `path`. Without it, backup jobs may log a "host not found" error.
-            * Specify additional [repository options :octicons-link-external-16:](https://pgbackrest.org/configuration.html#section-repository) in `global`, if your S3-compatible storage requires them.
-       
-        * Define the S3 bucket, region and endpoint under `repos`
+    4. In the `deploy/cr.yaml` Custom Resource, configure the `backups.pgbackrest` subsection:
+
+        * In `configuration`, reference the Secret.
+        * In `repos`, add the repository with the bucket and region. For S3-compatible storage, also set the endpoint.
+        * Optional: in [`global`](operator.md#backupspgbackrestglobal), set a path in the bucket with `repo2-path`, such as `/pgbackrest/postgres-operator/cluster1/repo2`, which includes the namespace and the cluster name. Without it, the Operator uses `/pgbackrest/repo2`. If other clusters use the same bucket, set a path unique to this cluster. Otherwise, [backups fail in one of the clusters](debug-backups.md#repository-path-shared). If you change the path later, [create the stanza at the new path](debug-backups.md#repository-path-changed) yourself, because the Operator doesn't do it.
+        * For S3-compatible storage, also set in `global`:
+
+            * [`repo2-s3-uri-style` :octicons-link-external-16:](https://pgbackrest.org/configuration.html#section-repository/option-repo-s3-uri-style) to `path`. Most S3-compatible services need it. Without it, backup jobs may log a "host not found" error.
+            * `repo2-storage-verify-tls` to `y`, so pgBackRest checks the service's TLS certificate.
+            * Any other [repository options :octicons-link-external-16:](https://pgbackrest.org/configuration.html#section-repository) your service needs.
 
         === ":fontawesome-brands-aws: Amazon S3 storage"
-       
+
             ```yaml
             ...
             backups:
@@ -93,6 +99,9 @@ The examples in the following sections use the `repo2` repository name. Use the 
                 configuration:
                   - secret:
                       name: cluster1-pgbackrest-secrets
+                ...
+                global:
+                  repo2-path: /pgbackrest/postgres-operator/cluster1/repo2
                 ...
                 repos:
                 - name: repo2
@@ -125,20 +134,24 @@ The examples in the following sections use the `repo2` repository name. Use the 
                     region: "<YOUR_S3_REGION>"
             ```
 
-    5. Apply the cluster Custom Resource:
+    5. Apply the Custom Resource:
 
         ```bash
-        kubectl apply -f deploy/cr.yaml -n <namespace>
+        kubectl apply -f deploy/cr.yaml -n $NAMESPACE
         ```
 
 === "IAM role for Service Account"
 
-    On [Amazon EKS :octicons-link-external-16:](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html), you can grant the Operator access to S3 with [IAM roles for Service Accounts (IRSA) :octicons-link-external-16:](https://kubernetes-on-aws.readthedocs.io/en/latest/user-guide/iam-roles.html). pgBackRest authenticates through the pod identity; therefore, you don't need to create a Secret with s3 credentials and reference it in the Custom Resource.
+    Create the role in AWS, then point the cluster to it.
     {.power-number}
 
-    1. Create an IAM role for your EKS OIDC provider and attach a policy that allows the required S3 bucket access. See the [official AWS documentation :octicons-link-external-16:](https://docs.aws.amazon.com/eks/latest/userguide/associate-service-account-role.html) for details.
+    1. Create an IAM role for the OIDC provider of your EKS cluster and attach a policy that allows access to the bucket. See the [AWS documentation :octicons-link-external-16:](https://docs.aws.amazon.com/eks/latest/userguide/associate-service-account-role.html).
 
-    2. Annotate the Custom Resource with the IAM role Amazon Resource Name (ARN) and set `repo2-s3-key-type` to `web-id` in `backups.pgbackrest.global`:
+    2. In the `deploy/cr.yaml` Custom Resource:
+
+        * Annotate the cluster with the Amazon Resource Name (ARN) of the role in `metadata.annotations`.
+        * In `global`, set `repo2-s3-key-type` to `web-id`. Optionally, set the path with `repo2-path`, as the "S3 access keys" tab describes.
+        * In `repos`, add the repository with the bucket and region.
 
         ```yaml
         spec:
@@ -149,21 +162,43 @@ The examples in the following sections use the `repo2` repository name. Use the 
           ...
           backups:
             pgbackrest:
-              image: percona/pgbackrest:{{pgbackrestrecommended}}
+              ...
               global:
                 repo2-path: /pgbackrest/postgres-operator/cluster1/repo2
                 repo2-s3-key-type: web-id
+              ...
+              repos:
+              - name: repo2
+                s3:
+                  bucket: "<YOUR_AWS_S3_BUCKET_NAME>"
+                  region: "<YOUR_AWS_S3_REGION>"
         ```
 
-    3. Apply the cluster Custom Resource:
+    3. Apply the Custom Resource:
 
         ```bash
-        kubectl apply -f deploy/cr.yaml -n <namespace>
+        kubectl apply -f deploy/cr.yaml -n $NAMESPACE
         ```
 
-If you configure both IRSA and S3 keys in a Secret, the Secret credentials take precedence for authentication.
+## Verify
+
+When the Operator can reach the bucket, it creates the pgBackRest stanza in the repository. Check the repository status:
+
+```bash
+kubectl get pg cluster1 -n $NAMESPACE \
+  -o jsonpath='{range .status.pgbackrest.repos[*]}{.name}{": stanzaCreated="}{.stanzaCreated}{"\n"}{end}'
+```
+
+The repository is ready when its line shows `stanzaCreated=true`.
 
 ## Next steps
 
-[Make an on-demand backup](backups-ondemand.md){.md-button}
-[Make a scheduled backup](backups-schedule.md){.md-button}
+Your repository is ready. To make backups to it regularly, set a schedule:
+
+[Schedule backups :material-arrow-right:](backups-schedule.md){.md-button}
+
+## See also
+
+* [Make an on-demand backup](backups-ondemand.md) to take a backup now, for example before an upgrade.
+* [Backup encryption](backup-encryption.md) to encrypt the backups in the bucket.
+* [Backup retention](backup-retention.md) to control how many backups the repository keeps.

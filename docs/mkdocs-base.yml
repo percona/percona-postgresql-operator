@@ -70,6 +70,7 @@ extra_css:
   - css/extra.css
   - css/rating.css
   - css/kapa.css
+  - css/glossary.css
 
 extra_javascript:
   - js/promptremover.js
@@ -112,6 +113,11 @@ markdown_extensions:
     alternate_style: true
   pymdownx.tasklist:
     custom_checkbox: true
+  # Show the glossary entry when a reader hovers a link to the glossary
+  material.extensions.preview:
+    targets:
+      include:
+        - glossary.md
   pymdownx.snippets:
       base_path:
         - snippets
@@ -141,6 +147,11 @@ plugins:
     branch: main
     docs_path: docs/content/
   section-index: {}
+  # Redirects for pages that were removed or renamed. Keys and values are
+  # paths relative to docs_dir.
+  redirects:
+    redirect_maps:
+      'monitoring-tutorial.md': 'monitoring.md'
   # Point canonical URLs and the sitemap of every version at /latest/
   # so search engines index the latest docs.
   mike:
@@ -276,24 +287,29 @@ nav:
             - Make a backup:
               - Scheduled backup: backups-schedule.md
               - On-demand backup: backups-ondemand.md
-            - Restore from a full backup:
-              - Restore options: backups-restore.md
-              - To the same cluster (in-place restore): backups-restore-inplace.md
-              - To a new cluster (cluster clone): backups-clone.md
-            - Point-in-time recovery: 
+            - Restore:
+              - "Restore options": backups-restore.md
+              - "Restore to the same cluster (in-place)": backups-restore-inplace.md
+              - Restore to a new cluster (cluster clone):
+                - "Overview": backups-clone.md
+                - "Clone from an existing cluster": backups-clone-cluster.md
+                - "Clone from cloud storage": backups-clone-cloud.md
+                - "Clone from data volumes": backups-clone-volumes.md
+            - Point-in-time recovery:
               - "About point-in-time recovery": backups-pitr.md
-              - In-place restore with point-in-time recovery: backups-pitr-inplace.md
-              - Cluster clone with point-in-time recovery: backups-pitr-cluster-clone.md
+              - "Point-in-time recovery to the same cluster": backups-pitr-inplace.md
+              - "Point-in-time recovery to a new cluster": backups-pitr-cluster-clone.md
             - PVC snapshots:
               - "About PVC snapshots": backups-pvc-snapshots.md
               - "Configure PVC snapshots": backups-pvc-setup.md
               - "Configure PVC snapshots on EKS": backups-pvc-setup-eks.md
               - "Use PVC snapshots": backups-pvc-usage.md
-            - "Backup encryption": backup-encryption.md
-            - "Speed up backups": async-archiving.md
-            - "Backup retention": backup-retention.md
-            - backups-delete.md
-            - backups-disable.md
+            - Manage backups:
+              - "Backup retention": backup-retention.md
+              - "Backup encryption": backup-encryption.md
+              - "Asynchronous WAL archiving": async-archiving.md
+              - "Delete a backup": backups-delete.md
+              - "Disable backups": backups-disable.md
           - Disaster recovery:
             - "Deploy a standby cluster based on backups": standby-backup.md
             - "Deploy a standby cluster based on streaming replication": standby-streaming.md
@@ -363,6 +379,7 @@ nav:
           - "Check storage": debug-storage.md
           - "Exec into the container": debug-shell.md
           - "Check the logs": debug-logs.md
+          - "Troubleshoot backup failures": debug-backups.md
           - "Troubleshoot restore failures": debug-restore.md
           - "Manage a database manually": manage-manually.md
           - reinit.md
@@ -382,6 +399,7 @@ nav:
             - "Retrieve Percona certified images": image-query.md
           - "Versions compatibility": versions.md
           - "Telemetry": telemetry.md
+          - "Glossary": glossary.md
           - "About documentation": about-docs.md
           - Legal:
             - "Copyright and licensing information": copyright.md

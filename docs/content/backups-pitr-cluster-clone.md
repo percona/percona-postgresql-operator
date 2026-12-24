@@ -93,4 +93,4 @@ The new cluster will be restored to the specified point in time and then promote
 * [In-place restore with point-in-time recovery](backups-pitr-inplace.md)
 * [In-place restore with point-in-time recovery from a PVC snapshot](backups-pvc-usage.md#in-place-restore-with-point-in-time-recovery)
 * [Create a new cluster from a PVC snapshot](backups-pvc-usage.md#create-a-new-cluster-from-a-pvc-snapshot)
-* [Clone from an existing cluster](backups-clone.md#clone-from-an-existing-cluster)
+* [Clone from an existing cluster](backups-clone-cluster.md)

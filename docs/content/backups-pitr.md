@@ -15,9 +15,9 @@ Point-in-time recovery combines a base backup with Write-Ahead Log (WAL) archive
 1. The Operator restores a backup that finished **before** your target time.
 2. PostgreSQL then replays archived WAL to bring the database forward to that time.
 
-The Operator automatically creates an initial full backup when it creates a new cluster for you. That backup is the starting point for point-in-time recovery. It is required internally and does not appear when you run `kubectl get pg-backup`.
+The Operator automatically creates an initial full backup when it creates a new cluster for you. That backup is the starting point for point-in-time recovery. It appears in the `kubectl get pg-backup` output with the `pgv2.percona.com/pgbackrest-backup-job-type: replica-create` annotation.
 
-By default, the Operator uses the latest successful full backup as the base. You can point the restore at another backup by its ID. See [Specify a base backup for point-in-time restore](backups-pitr-inplace.md#specify-a-base-backup-for-point-in-time-restore).
+By default, the base is the latest backup of any type (full, differential, or incremental) that finished before your target time. You can point the restore at another backup by its ID. See [Specify a base backup for point-in-time restore](backups-pitr-inplace.md#specify-a-base-backup-for-point-in-time-restore).
 
 ## What you need
 
