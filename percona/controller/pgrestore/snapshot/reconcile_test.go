@@ -990,3 +990,242 @@ func TestReconcileTablespaceVolumes(t *testing.T) {
 		assert.True(t, ok)
 	})
 }
+
+func newPITRTestRestorer(
+	t *testing.T,
+	prevRestoreStatus *crunchyv1beta1.PGBackRestJobStatus,
+	started bool,
+	withInstance bool,
+) (*snapshotRestorer, client.Client) {
+	t.Helper()
+
+	s := scheme.Scheme
+	require.NoError(t, volumesnapshotv1.AddToScheme(s))
+	require.NoError(t, v2.AddToScheme(s))
+	require.NoError(t, crunchyv1beta1.AddToScheme(s))
+
+	var pgBackRestStatus *crunchyv1beta1.PGBackRestStatus
+	if prevRestoreStatus != nil {
+		pgBackRestStatus = &crunchyv1beta1.PGBackRestStatus{Restore: prevRestoreStatus}
+	}
+
+	cluster := &v2.PerconaPGCluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "test-ns"},
+	}
+	if pgBackRestStatus != nil {
+		cluster.Status.PGBackRest = pgBackRestStatus.DeepCopy()
+	}
+	if started {
+		cluster.Annotations = map[string]string{naming.PGBackRestRestore: "pitr-restore"}
+		cluster.Spec.Backups.PGBackRest.Restore = &crunchyv1beta1.PGBackRestRestore{
+			Enabled:                   ptr.To(true),
+			PostgresClusterDataSource: &crunchyv1beta1.PostgresClusterDataSource{},
+		}
+	}
+
+	pc := &crunchyv1beta1.PostgresCluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "my-cluster", Namespace: "test-ns"},
+	}
+	if pgBackRestStatus != nil {
+		pc.Status.PGBackRest = pgBackRestStatus.DeepCopy()
+	}
+
+	backup := &v2.PerconaPGBackup{
+		ObjectMeta: metav1.ObjectMeta{Name: "my-backup", Namespace: "test-ns"},
+	}
+
+	restore := &v2.PerconaPGRestore{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       "pitr-restore",
+			Namespace:  "test-ns",
+			Finalizers: []string{pNaming.FinalizerSnapshotRestore},
+			Annotations: map[string]string{
+				pNaming.AnnotationPVCsPreparedAt: "2026-01-01T00:00:00Z",
+			},
+		},
+		Spec: v2.PerconaPGRestoreSpec{
+			PGCluster:                "my-cluster",
+			RepoName:                 ptr.To("repo1"),
+			VolumeSnapshotBackupName: "my-backup",
+			Options:                  []string{"--type=time"},
+		},
+		Status: v2.PerconaPGRestoreStatus{State: v2.RestoreRunning},
+	}
+
+	objs := []client.Object{cluster, pc, backup, restore}
+	statusObjs := []client.Object{cluster, pc, restore}
+	if withInstance {
+		sts := &appsv1.StatefulSet{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "my-cluster-instance-0",
+				Namespace: "test-ns",
+				Labels: map[string]string{
+					naming.LabelCluster: "my-cluster",
+					naming.LabelData:    naming.DataPostgres,
+				},
+			},
+			Status: appsv1.StatefulSetStatus{
+				Replicas:      1,
+				ReadyReplicas: 1,
+			},
+		}
+		objs = append(objs, sts)
+		statusObjs = append(statusObjs, sts)
+	}
+
+	cl := fake.NewClientBuilder().
+		WithScheme(s).
+		WithObjects(objs...).
+		WithStatusSubresource(statusObjs...).
+		Build()
+
+	return newSnapshotRestorer(cl, logging.Discard(), cluster, backup, restore, noopPodExecutor), cl
+}
+
+func TestRestorePITR(t *testing.T) {
+	ctx := context.Background()
+
+	tests := []struct {
+		name              string
+		prevRestoreStatus *crunchyv1beta1.PGBackRestJobStatus
+		started           bool
+		passes            int
+		wantDone          bool
+		wantEnabled       bool
+		wantState         v2.PGRestoreState
+	}{
+		{
+			name:              "first restore with nil status starts PITR",
+			prevRestoreStatus: nil,
+			started:           false,
+			passes:            1,
+			wantDone:          false,
+			wantEnabled:       true,
+			wantState:         v2.RestoreRunning,
+		},
+		{
+			name:              "stale succeeded status from previous restore starts PITR",
+			prevRestoreStatus: &crunchyv1beta1.PGBackRestJobStatus{ID: "previous-restore", Finished: true, Succeeded: 1},
+			started:           false,
+			passes:            1,
+			wantDone:          false,
+			wantEnabled:       true,
+			wantState:         v2.RestoreRunning,
+		},
+		{
+			name:              "stale succeeded status stays not done across passes until mirror updates",
+			prevRestoreStatus: &crunchyv1beta1.PGBackRestJobStatus{ID: "previous-restore", Finished: true, Succeeded: 1},
+			started:           false,
+			passes:            2,
+			wantDone:          false,
+			wantEnabled:       true,
+			wantState:         v2.RestoreRunning,
+		},
+		{
+			name:              "stale failed status from previous restore starts PITR instead of failing",
+			prevRestoreStatus: &crunchyv1beta1.PGBackRestJobStatus{ID: "previous-restore", Finished: true, Failed: 1},
+			started:           false,
+			passes:            1,
+			wantDone:          false,
+			wantEnabled:       true,
+			wantState:         v2.RestoreRunning,
+		},
+		{
+			name:              "succeeded status for current restore disables restore and does not restart",
+			prevRestoreStatus: &crunchyv1beta1.PGBackRestJobStatus{ID: "pitr-restore", Finished: true, Succeeded: 1},
+			started:           true,
+			passes:            2,
+			wantDone:          true,
+			wantEnabled:       false,
+			wantState:         v2.RestoreRunning,
+		},
+		{
+			name:              "failed status for current restore disables restore and marks failed",
+			prevRestoreStatus: &crunchyv1beta1.PGBackRestJobStatus{ID: "pitr-restore", Finished: true, Failed: 1},
+			started:           true,
+			passes:            1,
+			wantDone:          false,
+			wantEnabled:       false,
+			wantState:         v2.RestoreFailed,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, cl := newPITRTestRestorer(t, tt.prevRestoreStatus, tt.started, true)
+
+			var done bool
+			var err error
+			for range tt.passes {
+				cluster := &v2.PerconaPGCluster{}
+				require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: "test-ns", Name: "my-cluster"}, cluster))
+				r.cluster = cluster
+				done, err = r.restorePITR(ctx)
+				require.NoError(t, err)
+			}
+
+			assert.Equal(t, tt.wantDone, done)
+
+			gotCluster := &v2.PerconaPGCluster{}
+			require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: "test-ns", Name: "my-cluster"}, gotCluster))
+			require.NotNil(t, gotCluster.Spec.Backups.PGBackRest.Restore)
+			require.NotNil(t, gotCluster.Spec.Backups.PGBackRest.Restore.Enabled)
+			assert.Equal(t, tt.wantEnabled, *gotCluster.Spec.Backups.PGBackRest.Restore.Enabled)
+
+			gotRestore := &v2.PerconaPGRestore{}
+			require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: "test-ns", Name: "pitr-restore"}, gotRestore))
+			assert.Equal(t, tt.wantState, gotRestore.Status.State)
+		})
+	}
+}
+
+func TestReconcileRunningFailures(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("failed PITR is not overwritten with succeeded", func(t *testing.T) {
+		r, cl := newPITRTestRestorer(t, &crunchyv1beta1.PGBackRestJobStatus{ID: "pitr-restore", Finished: true, Failed: 1}, true, false)
+
+		_, err := r.reconcileRunning(ctx)
+		require.NoError(t, err)
+
+		gotRestore := &v2.PerconaPGRestore{}
+		require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: "test-ns", Name: "pitr-restore"}, gotRestore))
+		assert.Equal(t, v2.RestoreFailed, gotRestore.Status.State)
+	})
+
+	t.Run("failed prepare job does not start PITR or mark succeeded", func(t *testing.T) {
+		r, cl := newPITRTestRestorer(t, nil, false, false)
+		delete(r.restore.Annotations, pNaming.AnnotationPVCsPreparedAt)
+
+		job := &batchv1.Job{
+			ObjectMeta: metav1.ObjectMeta{Name: "pitr-restore-prepare", Namespace: "test-ns"},
+			Status:     batchv1.JobStatus{Failed: 1},
+		}
+		require.NoError(t, cl.Create(ctx, job))
+
+		_, err := r.reconcileRunning(ctx)
+		require.NoError(t, err)
+
+		gotRestore := &v2.PerconaPGRestore{}
+		require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: "test-ns", Name: "pitr-restore"}, gotRestore))
+		assert.Equal(t, v2.RestoreFailed, gotRestore.Status.State)
+
+		gotCluster := &v2.PerconaPGCluster{}
+		require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: "test-ns", Name: "my-cluster"}, gotCluster))
+		assert.Empty(t, gotCluster.Annotations[naming.PGBackRestRestore])
+	})
+}
+
+func TestFinalizeSnapshotRestoreDisablesPITR(t *testing.T) {
+	ctx := context.Background()
+
+	r, cl := newPITRTestRestorer(t, &crunchyv1beta1.PGBackRestJobStatus{ID: "pitr-restore"}, true, true)
+	_, err := r.runFinalizers(ctx)
+	require.NoError(t, err)
+
+	gotCluster := &v2.PerconaPGCluster{}
+	require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: "test-ns", Name: "my-cluster"}, gotCluster))
+	require.NotNil(t, gotCluster.Spec.Backups.PGBackRest.Restore)
+	require.NotNil(t, gotCluster.Spec.Backups.PGBackRest.Restore.Enabled)
+	assert.False(t, *gotCluster.Spec.Backups.PGBackRest.Restore.Enabled)
+}

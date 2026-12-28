@@ -525,6 +525,12 @@ func (r *snapshotRestorer) runFinalizers(ctx context.Context) (bool, error) {
 
 func (r *snapshotRestorer) finalizeSnapshotRestore(_ client.Client, _ *v2.PerconaPGRestore) func(ctx context.Context, restore *v2.PerconaPGRestore) error {
 	return func(ctx context.Context, restore *v2.PerconaPGRestore) error {
+		if r.cluster.GetAnnotations()[naming.PGBackRestRestore] == restore.GetName() {
+			if err := restoreutils.NewPGBackRestRestore(r.cl, r.cluster, restore).DisableRestore(ctx); err != nil {
+				return errors.Wrap(err, "disable restore")
+			}
+		}
+
 		if done, err := r.unsuspendAllInstances(ctx); err != nil {
 			return errors.Wrap(err, "resume cluster")
 		} else if !done {
@@ -544,6 +550,13 @@ func (r *snapshotRestorer) restorePITR(ctx context.Context) (bool, error) {
 	}
 
 	pgbackrestRestore := restoreutils.NewPGBackRestRestore(r.cl, r.cluster, r.restore)
+
+	// The cluster keeps the status of its last restore, ignore it until it is about this one.
+	if pgbackrest := r.cluster.Status.PGBackRest; pgbackrest == nil || pgbackrest.Restore == nil ||
+		pgbackrest.Restore.ID != r.restore.GetName() {
+		return false, pgbackrestRestore.Start(ctx)
+	}
+
 	status, _, err := pgbackrestRestore.ObserveStatus(ctx)
 	if err != nil {
 		return false, errors.Wrap(err, "observe PITR status")
@@ -558,12 +571,15 @@ func (r *snapshotRestorer) restorePITR(ctx context.Context) (bool, error) {
 	case v2.RestoreSucceeded:
 		return true, pgbackrestRestore.DisableRestore(ctx)
 	case v2.RestoreFailed:
+		if err := pgbackrestRestore.DisableRestore(ctx); err != nil {
+			return false, errors.Wrap(err, "disable restore")
+		}
 		if err := r.restore.UpdateStatus(ctx, r.cl, func(restore *v2.PerconaPGRestore) {
 			restore.Status.State = v2.RestoreFailed
 		}); err != nil {
 			return false, errors.Wrap(err, "update restore status")
 		}
-		return true, nil
+		return false, nil
 	}
 	return false, nil
 }
@@ -626,7 +642,7 @@ func (r *snapshotRestorer) runPrepareJob(ctx context.Context, instances *appsv1.
 		}); err != nil {
 			return false, errors.Wrap(err, "update restore status")
 		}
-		return true, nil
+		return false, nil
 	}
 	return false, nil
 }
