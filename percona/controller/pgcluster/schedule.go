@@ -21,8 +21,10 @@ import (
 )
 
 func (r *PGClusterReconciler) reconcileScheduledBackups(ctx context.Context, cr *v2.PerconaPGCluster) error {
+	configuredRepos := make(map[string]struct{}, len(cr.Spec.Backups.PGBackRest.Repos))
 	for i := range cr.Spec.Backups.PGBackRest.Repos {
 		repo := cr.Spec.Backups.PGBackRest.Repos[i]
+		configuredRepos[repo.Name] = struct{}{}
 		for _, t := range []string{postgrescluster.Full, postgrescluster.Differential, postgrescluster.Incremental} {
 			err := r.reconcileScheduledBackup(ctx, cr, &repo, t)
 			if err != nil {
@@ -31,8 +33,24 @@ func (r *PGClusterReconciler) reconcileScheduledBackups(ctx context.Context, cr 
 		}
 	}
 
-	if cr.Spec.Backups.IsVolumeSnapshotsEnabled() && feature.Enabled(ctx, feature.BackupSnapshots) {
-		if err := r.reconcileScheduledSnapshots(ctx, cr, cr.Spec.Backups.VolumeSnapshots.Schedule); err != nil {
+	for _, repoName := range []string{"repo1", "repo2", "repo3", "repo4"} {
+		if _, ok := configuredRepos[repoName]; ok {
+			continue
+		}
+		removedRepo := &v1beta1.PGBackRestRepo{Name: repoName}
+		for _, t := range []string{postgrescluster.Full, postgrescluster.Differential, postgrescluster.Incremental} {
+			if err := r.reconcileScheduledBackup(ctx, cr, removedRepo, t); err != nil {
+				return errors.Wrapf(err, "failed to reconcile scheduled %s backup for %s repo", t, repoName)
+			}
+		}
+	}
+
+	if feature.Enabled(ctx, feature.BackupSnapshots) {
+		var schedule *string
+		if cr.Spec.Backups.IsVolumeSnapshotsEnabled() {
+			schedule = cr.Spec.Backups.VolumeSnapshots.Schedule
+		}
+		if err := r.reconcileScheduledSnapshots(ctx, cr, schedule); err != nil {
 			return errors.Wrapf(err, "failed to reconcile scheduled snapshots")
 		}
 	}
