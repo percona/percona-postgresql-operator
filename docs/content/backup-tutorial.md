@@ -1,4 +1,4 @@
-# 4 Make a backup
+# Make a backup
 
 Now your database [contains some data](data-insert.md), so it's a good time to learn how to manually make a full backup of your data with the Operator.
 
@@ -143,4 +143,4 @@ Congratulations! You have made the first backup manually. Want to learn more abo
 
 ## Next steps
 
-[:material-monitor-dashboard: Monitor the database :material-arrow-right:](monitoring.md){.md-button}
+[What's next :material-arrow-right:](what-next.md){.md-button}
