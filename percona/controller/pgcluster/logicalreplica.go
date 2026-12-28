@@ -194,6 +194,14 @@ func (r *PGClusterReconciler) reconcileLogicalReplicas(
 		// otherwise we might think primary has enough free slots
 		// even when it hasn't to accommodate all pending replicas
 		if status.State == v2.LogicalReplicaStateBootstrapping {
+			for j := i + 1; j < len(cr.Spec.LogicalReplicas); j++ {
+				for k := range cr.Status.LogicalReplicas {
+					if cr.Status.LogicalReplicas[k].Name == cr.Spec.LogicalReplicas[j].Name {
+						statuses = append(statuses, *cr.Status.LogicalReplicas[k].DeepCopy())
+						break
+					}
+				}
+			}
 			return true, r.updateLogicalReplicaStatus(ctx, cr, statuses, &readiness)
 		}
 
