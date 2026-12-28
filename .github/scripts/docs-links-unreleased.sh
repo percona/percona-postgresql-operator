@@ -32,23 +32,23 @@ rn_prefix=Kubernetes-Operator-for-PostgreSQL-RN
 semver='[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*'
 
 notice() {
-  if [ -n "${GITHUB_ACTIONS:-}" ]; then
-    printf '::notice title=Docs links::%s\n' "$1"
-  else
-    printf '%s\n' "$1" >&2
-  fi
+	if [ -n "${GITHUB_ACTIONS:-}" ]; then
+		printf '::notice title=Docs links::%s\n' "$1"
+	else
+		printf '%s\n' "$1" >&2
+	fi
 }
 
 # One call for tags and release branches. A failed call stops the script: an empty branch
 # list would make a hotfix version look like a typo.
 if ! refs=$(git ls-remote --refs "$url" 'refs/tags/v*' 'refs/heads/release-*'); then
-  echo "docs-links-unreleased: cannot read the tags and branches of $repo" >&2
-  exit 1
+	echo "docs-links-unreleased: cannot read the tags and branches of $repo" >&2
+	exit 1
 fi
 tags=$(printf '%s\n' "$refs" | sed -n "s#.*refs/tags/v\($semver\)\$#\1#p" | sort -V)
 if [ -z "$tags" ]; then
-  echo "docs-links-unreleased: no release tags found in $repo" >&2
-  exit 1
+	echo "docs-links-unreleased: no release tags found in $repo" >&2
+	exit 1
 fi
 latest=$(printf '%s\n' "$tags" | tail -n 1)
 branches=$(printf '%s\n' "$refs" | sed -n "s#.*refs/heads/release-\($semver\)\$#\1#p")
@@ -60,21 +60,21 @@ linked=$(grep -rhoE "${rn_prefix}[0-9]+\.[0-9]+\.[0-9]+\.md" "$content" | sed -E
 
 args=""
 for v in $(printf '%s\n%s\n' "$release" "$linked" | sort -uV); do
-  if printf '%s\n' "$tags" | grep -qxF "$v"; then continue; fi
-  if ! printf '%s\n' "$candidates" | grep -qxF "$v"; then continue; fi
-  re=$(printf '%s' "$v" | sed 's/\./\\./g')
-  if [ ! -f "$rn_dir/$rn_prefix$v.md" ]; then
-    args="$args --exclude '/ReleaseNotes/${rn_prefix}${re}\.md(#.*)?\$'"
-    notice "Skipped links to $rn_dir/$rn_prefix$v.md: version $v is not released and its release notes aren't merged yet."
-  fi
-  # (?i): GitHub URLs are case-insensitive, so a link may spell the repo or host in any case.
-  args="$args --remap '(?i)^https://(github\.com/$repo/(blob|tree|raw)|raw\.githubusercontent\.com/$repo)/v${re}(/|\$) file://$root/'"
-  args="$args --exclude '(?i)^https://github\.com/$repo/releases/tag/v${re}/?\$'"
-  notice "Checked GitHub links to v$v against this checkout: the tag doesn't exist yet."
+	if printf '%s\n' "$tags" | grep -qxF "$v"; then continue; fi
+	if ! printf '%s\n' "$candidates" | grep -qxF "$v"; then continue; fi
+	re=$(printf '%s' "$v" | sed 's/\./\\./g')
+	if [ ! -f "$rn_dir/$rn_prefix$v.md" ]; then
+		args="$args --exclude '/ReleaseNotes/${rn_prefix}${re}\.md(#.*)?\$'"
+		notice "Skipped links to $rn_dir/$rn_prefix$v.md: version $v is not released and its release notes aren't merged yet."
+	fi
+	# (?i): GitHub URLs are case-insensitive, so a link may spell the repo or host in any case.
+	args="$args --remap '(?i)^https://(github\.com/$repo/(blob|tree|raw)|raw\.githubusercontent\.com/$repo)/v${re}(/|\$) file://$root/'"
+	args="$args --exclude '(?i)^https://github\.com/$repo/releases/tag/v${re}/?\$'"
+	notice "Checked GitHub links to v$v against this checkout: the tag doesn't exist yet."
 done
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
-  printf 'args=%s\n' "$args" >> "$GITHUB_OUTPUT"
+	printf 'args=%s\n' "$args" >>"$GITHUB_OUTPUT"
 else
-  printf '%s\n' "$args"
+	printf '%s\n' "$args"
 fi
