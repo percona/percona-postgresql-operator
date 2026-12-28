@@ -1,4 +1,4 @@
-# 3 Insert sample data
+# Insert sample data
 
 The next step after [connecting to the cluster](connect.md) is to insert some sample data to PostgreSQL.
 
