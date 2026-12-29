@@ -133,6 +133,8 @@ void initTests() {
     for (int i=0; i<records.size(); i++) {
         tests.add(["name": records[i][0], "cluster": "NA", "result": "skipped", "time": "0"])
     }
+    // Manual builds that run tests also become the diff base for the next push.
+    recordProcessedCommit = true
 
     markPassedTests()
 }
@@ -344,12 +346,26 @@ def skipRequested() {
     return false
 }
 
+List gitChangedFiles(String base) {
+    return sh(script: "git diff --name-only ${base} HEAD", returnStdout: true).trim().split('\n').findAll{it}
+}
+
+boolean onlyIgnoredFiles(List files, List excludedFilesRegex) {
+    return files.every{changed -> excludedFilesRegex.any{regex -> changed ==~ regex}}
+}
+
+// The commit of the last build that finished is the base of the diff for the next push build, and
+// that build's result is what a push of only .e2eignore files inherits. The commit is written in
+// the post stage, so a build stopped or superseded by a newer push does not move the base.
+lastProcessedCommitFile = "last-processed-commit.txt"
+recordProcessedCommit = false
 needToRunTests = true
 void checkE2EIgnoreFiles() {
     if (isManualBuild()) {
         echo "This is a manual rebuild. Forcing pipeline execution."
         return
     }
+    recordProcessedCommit = true
 
     def e2eignoreFile = ".e2eignore"
     if ( ! fileExists(e2eignoreFile) ) {
@@ -357,17 +373,47 @@ void checkE2EIgnoreFiles() {
         return
     }
 
-    def excludedFiles = readFile(e2eignoreFile).split('\n').collect{it.trim()}
-    def lastProcessedCommitFile = "last-processed-commit.txt"
-    def lastProcessedCommitHash = ""
+    def excludedFiles = readFile(e2eignoreFile).split('\n').collect{it.trim()}.findAll{it}
+    echo "Excluded files: $excludedFiles"
+    // Use placeholder so the * in ".*" (from **) is not replaced by [^/]*
+    def excludedFilesRegex = excludedFiles.collect{
+        it.replace("**", ".__STARSTAR__").replace("*", "[^/]*").replace(".__STARSTAR__", ".*")
+    }
 
+    // A PR that changes only .e2eignore files (docs, README) needs no e2e tests at all, whatever
+    // earlier builds of the PR did. Files that came in with a merge of the target branch do not count.
+    def mergeBase = sh(script: "git merge-base HEAD origin/$CHANGE_TARGET 2>/dev/null || :", returnStdout: true).trim()
+    // Without the merge base the changes are unknown, so the tests run.
+    def prFiles = ['<unknown: no merge base with origin/' + CHANGE_TARGET + '>']
+    if (mergeBase) {
+        prFiles = gitChangedFiles(mergeBase)
+        echo "Files changed by the PR: $prFiles"
+        if (onlyIgnoredFiles(prFiles, excludedFilesRegex)) {
+            needToRunTests = false
+            echo "The PR changes only e2eignore files. Skipping e2e tests."
+            return
+        }
+    } else {
+        echo "Could not find the merge base of HEAD and origin/$CHANGE_TARGET."
+    }
+
+    def lastProcessedCommitHash = ""
+    def lastProcessedResult = null
     def build = currentBuild.previousBuild
     while (build != null) {
+        // A stopped or superseded build did not test its commit. Builds made before the commit was written
+        // in the post stage may hold one anyway.
+        if (build.result == null || build.result == 'ABORTED' || build.result == 'NOT_BUILT') {
+            echo "Build #$build.number did not finish. Checking earlier builds."
+            build = build.previousBuild
+            continue
+        }
         try {
             echo "Checking previous build: #$build.number"
             copyArtifacts(projectName: env.JOB_NAME, selector: specific("$build.number"), filter: lastProcessedCommitFile)
             lastProcessedCommitHash = readFile(lastProcessedCommitFile).trim()
-            echo "Last processed commit hash: $lastProcessedCommitHash"
+            lastProcessedResult = build.result
+            echo "Last processed commit hash: $lastProcessedCommitHash (build #$build.number, $lastProcessedResult)"
             break
         } catch (Exception e) {
             echo "No $lastProcessedCommitFile found in build $build.number. Checking earlier builds."
@@ -375,28 +421,22 @@ void checkE2EIgnoreFiles() {
         build = build.previousBuild
     }
 
+    def changedFiles = prFiles
     if (lastProcessedCommitHash == "") {
         echo "This is the first run. Using merge base as the starting point for the diff."
-        changedFiles = sh(script: "git diff --name-only \$(git merge-base HEAD origin/$CHANGE_TARGET)", returnStdout: true).trim().split('\n').findAll{it}
     } else {
         def commitExists = sh(script: "git cat-file -e $lastProcessedCommitHash 2>/dev/null", returnStatus: true) == 0
         if (commitExists) {
             echo "Processing changes since last processed commit: $lastProcessedCommitHash"
-            changedFiles = sh(script: "git diff --name-only $lastProcessedCommitHash HEAD", returnStdout: true).trim().split('\n').findAll{it}
+            changedFiles = gitChangedFiles(lastProcessedCommitHash)
         } else {
             echo "Commit hash $lastProcessedCommitHash does not exist in the current repository. Using merge base as the starting point for the diff."
-            changedFiles = sh(script: "git diff --name-only \$(git merge-base HEAD origin/$CHANGE_TARGET)", returnStdout: true).trim().split('\n').findAll{it}
+            lastProcessedResult = null
         }
     }
-
-    echo "Excluded files: $excludedFiles"
     echo "Changed files: $changedFiles"
 
-    // Use placeholder so the * in ".*" (from **) is not replaced by [^/]*
-    def excludedFilesRegex = excludedFiles.collect{
-        it.replace("**", ".__STARSTAR__").replace("*", "[^/]*").replace(".__STARSTAR__", ".*")
-    }
-    needToRunTests = !changedFiles.every{changed -> excludedFilesRegex.any{regex -> changed ==~ regex}}
+    needToRunTests = !onlyIgnoredFiles(changedFiles, excludedFilesRegex)
 
     if (skipRequested()) {
         needToRunTests = false
@@ -404,16 +444,19 @@ void checkE2EIgnoreFiles() {
     }
     if (needToRunTests) {
         echo "Some changed files are outside of the e2eignore list. Proceeding with execution."
+    } else if (lastProcessedResult != null && lastProcessedResult != 'SUCCESS') {
+        echo "All changed files are e2eignore files, and build #$build.number of $lastProcessedCommitHash was unsuccessful. Propagating its state."
+        currentBuild.result = lastProcessedResult
+        error "Skipping execution as non-significant changes detected and previous build was unsuccessful."
     } else {
-        if (currentBuild.previousBuild?.result != 'SUCCESS' && currentBuild.number != 1) {
-            echo "All changed files are e2eignore files, and previous build was unsuccessful. Propagating previous state."
-            currentBuild.result = currentBuild.previousBuild?.result
-            error "Skipping execution as non-significant changes detected and previous build was unsuccessful."
-        } else {
-            echo "All changed files are e2eignore files. Aborting pipeline execution."
-        }
+        echo "All changed files are e2eignore files. Aborting pipeline execution."
     }
+}
 
+void saveProcessedCommit() {
+    if (!recordProcessedCommit || currentBuild.result == 'ABORTED' || currentBuild.nextBuild != null) {
+        return
+    }
     sh """
         echo \$(git rev-parse HEAD) > $lastProcessedCommitFile
     """
@@ -641,6 +684,7 @@ pipeline {
     post {
         always {
             script {
+                saveProcessedCommit()
                 echo "CLUSTER ASSIGNMENTS\n" + tests.toString().replace("], ","]\n").replace("]]","]").replaceFirst("\\[","")
 
                 if (currentBuild.result != null && currentBuild.result != 'SUCCESS' && currentBuild.nextBuild == null) {
