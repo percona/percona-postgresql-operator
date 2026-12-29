@@ -76,7 +76,7 @@ These rules apply to everyone who writes the docs: the docs team, developers, co
 
 ### Start a new page from the template
 
-Copy [`docs/templates/page-template.md`](docs/templates/page-template.md) to `docs/content/<page-name>.md` and follow the comments in it. Use lowercase words joined by hyphens for the file name. Add the page to the `nav` in `docs/mkdocs-base.yml`, under the section that matches its [journey stage](#choose-the-page-type-and-journey-stage).
+Copy [`docs/templates/page-template.md`](docs/templates/page-template.md) to `docs/content/<page-name>.md` and follow the comments in it. Use lowercase words joined by hyphens for the file name. Add the page to the `nav` in `docs/mkdocs-base.yml`, under the section that matches its [journey stage](#choose-the-page-type-and-journey-stage) and, for Features and User guides, its [feature area](#feature-areas).
 
 ### Choose the page type and journey stage
 
@@ -91,13 +91,29 @@ Every page also belongs to one journey stage, the point in the reader's work whe
 
 | Journey stage | Navigation section |
 |---|---|
-| Evaluate, understand | Understand the Operator |
-| Get started | Quickstart guide, Installation |
-| Configure | Configuration |
-| Operate | Management, How-to |
-| Upgrade | Upgrade |
+| Evaluate, understand | About, Features |
+| Get started | Try the Operator, Integrate your application, Installation |
+| Configure, operate | User guides |
+| Upgrade | Upgrade and version management |
 | Troubleshoot | Troubleshooting |
 | Look up | Reference |
+
+#### Feature areas
+
+Features and User guides are grouped by the same feature areas. Each area has one overview page under **Features** and its how-to pages in the group of the same name under **User guides**:
+
+- High availability and topology
+- Backup and restore
+- Disaster recovery
+- Scaling and storage
+- Security
+- Monitoring and observability
+- Networking and connection pooling
+- PostgreSQL extensions
+- Data migration
+- Customization and extensibility
+
+A feature description goes on the area's overview page. A task goes under User guides in the same area.
 
 ### Follow the page structure
 

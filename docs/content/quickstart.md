@@ -6,7 +6,6 @@ Ready to get started with the Percona Operator for PostgreSQL? In this section, 
 -	Connect to PostgreSQL 
 -	Insert sample data to the database
 -	Set up and make a manual backup
--	Monitor the database health with PMM
 
 ## Next steps
  
