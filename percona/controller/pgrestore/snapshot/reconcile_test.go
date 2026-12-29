@@ -1018,7 +1018,7 @@ func newPITRTestRestorer(
 	if started {
 		cluster.Annotations = map[string]string{naming.PGBackRestRestore: "pitr-restore"}
 		cluster.Spec.Backups.PGBackRest.Restore = &crunchyv1beta1.PGBackRestRestore{
-			Enabled:                   ptr.To(true),
+			Enabled:                   new(true),
 			PostgresClusterDataSource: &crunchyv1beta1.PostgresClusterDataSource{},
 		}
 	}
@@ -1045,7 +1045,7 @@ func newPITRTestRestorer(
 		},
 		Spec: v2.PerconaPGRestoreSpec{
 			PGCluster:                "my-cluster",
-			RepoName:                 ptr.To("repo1"),
+			RepoName:                 new("repo1"),
 			VolumeSnapshotBackupName: "my-backup",
 			Options:                  []string{"--type=time"},
 		},
