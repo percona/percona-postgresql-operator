@@ -17,4 +17,4 @@ spec:
       forcePathStyle: true
       disableSSL: true
       secret:
-        name: minio-secret
+        name: s3-secret

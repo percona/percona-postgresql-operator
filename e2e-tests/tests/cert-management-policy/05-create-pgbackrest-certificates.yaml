@@ -10,7 +10,7 @@ commands:
 
       cluster="cert-management-policy"
 
-      cluster_uid=$(kubectl -n "$NAMESPACE" get postgrescluster "$cluster" \
+      cluster_uid=$(kubectl -n "$NAMESPACE" get postgresclusters.upstream.pgv2.percona.com "$cluster" \
         -o jsonpath='{.metadata.uid}')
       pgbackrest_client="pgbackrest@${cluster_uid}"
       issue_certificate pgbackrest-client \

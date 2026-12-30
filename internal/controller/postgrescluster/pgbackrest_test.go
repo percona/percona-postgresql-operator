@@ -2885,6 +2885,53 @@ volumes:
 		assert.DeepEqual(t, job.Template.Spec.Tolerations, tolerations)
 	})
 
+	// K8SPG-1299: backup Jobs must honor spec.backups.pgbackrest.jobs.securityContext,
+	// the same pod security context restore Jobs already apply.
+	t.Run("SecurityContext", func(t *testing.T) {
+		want := &corev1.PodSecurityContext{
+			RunAsUser:  new(int64(26)),
+			RunAsGroup: new(int64(1001)),
+			FSGroup:    new(int64(26)),
+		}
+
+		t.Run("Unset", func(t *testing.T) {
+			cluster := &v1beta1.PostgresCluster{}
+			job := generateBackupJobSpecIntent(
+				ctx,
+				cluster, v1beta1.PGBackRestRepo{},
+				"", "",
+				nil, nil,
+			)
+			assert.DeepEqual(t, job.Template.Spec.SecurityContext, initialize.PodSecurityContext())
+		})
+
+		t.Run("Jobs without securityContext", func(t *testing.T) {
+			cluster := &v1beta1.PostgresCluster{}
+			cluster.Spec.Backups.PGBackRest.Jobs = &v1beta1.BackupJobs{}
+			job := generateBackupJobSpecIntent(
+				ctx,
+				cluster, v1beta1.PGBackRestRepo{},
+				"", "",
+				nil, nil,
+			)
+			assert.DeepEqual(t, job.Template.Spec.SecurityContext, initialize.PodSecurityContext())
+		})
+
+		t.Run("Set", func(t *testing.T) {
+			cluster := &v1beta1.PostgresCluster{}
+			cluster.Spec.Backups.PGBackRest.Jobs = &v1beta1.BackupJobs{
+				SecurityContext: want,
+			}
+			job := generateBackupJobSpecIntent(
+				ctx,
+				cluster, v1beta1.PGBackRestRepo{},
+				"", "",
+				nil, nil,
+			)
+			assert.DeepEqual(t, job.Template.Spec.SecurityContext, want)
+		})
+	})
+
 	t.Run("TTLSecondsAfterFinished", func(t *testing.T) {
 		cluster := &v1beta1.PostgresCluster{}
 

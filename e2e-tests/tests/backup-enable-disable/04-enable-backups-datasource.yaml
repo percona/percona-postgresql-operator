@@ -18,7 +18,7 @@ commands:
         exit 1
       fi
       
-      image=$(kubectl -n "$NAMESPACE" get postgrescluster some-name-datasource -o jsonpath='{.spec.backups.pgbackrest.image}')
+      image=$(kubectl -n "$NAMESPACE" get postgresclusters.upstream.pgv2.percona.com some-name-datasource -o jsonpath='{.spec.backups.pgbackrest.image}')
       if [[ -z "$image" ]]; then
         echo "expected pgBackRest image not to be empty"
         exit 1

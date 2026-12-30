@@ -8,7 +8,7 @@ commands:
       source ../../functions
 
       kubectl -n "$NAMESPACE" delete perconapgcluster cert-manager-tls --wait=true || true
-      kubectl -n "$NAMESPACE" delete postgrescluster cert-manager-tls --wait=true || true
+      kubectl -n "$NAMESPACE" delete postgresclusters.upstream.pgv2.percona.com cert-manager-tls --wait=true || true
 
       kubectl -n "$NAMESPACE" delete perconapgbackup --all --wait=true || true
       kubectl -n "$NAMESPACE" delete job -l postgres-operator.crunchydata.com/cluster=cert-manager-tls --wait=true || true
@@ -18,7 +18,7 @@ commands:
       kubectl -n "$NAMESPACE" delete configmap internal-pki-cert-serial || true
 
       cluster_deleted() {
-          ! kubectl -n "$NAMESPACE" get postgrescluster cert-manager-tls 2>/dev/null
+          ! kubectl -n "$NAMESPACE" get postgresclusters.upstream.pgv2.percona.com cert-manager-tls 2>/dev/null
       }
       backups_deleted() {
           [[ -z "$(kubectl -n "$NAMESPACE" get perconapgbackup -o name 2>/dev/null)" ]] && \

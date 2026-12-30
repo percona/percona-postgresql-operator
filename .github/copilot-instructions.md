@@ -68,6 +68,10 @@ Example:
 3. **Fix**: Initialize the map before use, e.g. `m := make(map[string]string)` before assigning or reading.
 ```
 
+## E2E Tests
+
+For changes under `e2e-tests/`, review against the rules in `e2e-tests/AGENTS.md`, including "Tests that share a cluster".
+
 ## When to Stay Silent
 
 - You're uncertain whether something is an issue

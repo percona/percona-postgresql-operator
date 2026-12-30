@@ -12,7 +12,7 @@ commands:
           deploy_operator
           deploy_client
 
-          kubectl -n "${NAMESPACE}" apply -f "${TESTS_CONFIG_DIR}/minio-secret.yml"
+          kubectl -n "${NAMESPACE}" apply -f "${TESTS_CONFIG_DIR}/s3-secret.yml"
 
           # Self-signed cert whose SAN matches the SeaweedFS Service fluent-bit dials.
           create_s3_tls_secret
