@@ -61,7 +61,6 @@ run_quiet() {
 	abort "${description} failed"
 }
 
-
 require() {
 	command -v "$1" >/dev/null 2>&1 || abort "$1 not found in PATH"
 }
@@ -74,7 +73,7 @@ check_tools() {
 	done
 
 	# The expressions below use mikefarah/yq v4 syntax.
-	yq --version 2>&1 | grep -q 'mikefarah' \
+	[[ "$(yq --version 2>&1)" == *mikefarah* ]] \
 		|| abort "yq must be mikefarah/yq v4 (https://github.com/mikefarah/yq)"
 }
 
