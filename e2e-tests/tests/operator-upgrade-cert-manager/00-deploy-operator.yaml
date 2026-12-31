@@ -11,7 +11,7 @@ commands:
         
       destroy_cert_manager
 
-      git_tag="v$(curl -s https://check.percona.com/versions/v1/pg-operator | jq -r '.versions[].operator' | sort -V | tail -n1)"
+      git_tag="v$(get_previous_operator_version)"
       deploy_operator_gh $git_tag
       deploy_client
 

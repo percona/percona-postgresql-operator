@@ -75,7 +75,7 @@ IMAGE_UPGRADE_UBI8_COMMUNITY=perconalab/percona-postgresql-operator:main-ubi8-up
 IMAGE_UPGRADE_UBI9_COMMUNITY=perconalab/percona-postgresql-operator:main-upgrade-community
 
 IMAGE_LOGCOLLECTOR=perconalab/fluentbit:main-logcollector
-IMAGE_LOGCOLLECTOR_UBI10=percona/fluentbit:5.1.1-1-ubi10
+IMAGE_LOGCOLLECTOR_UBI10=percona/fluentbit:5.2.2-1-ubi10
 
 IMAGE_PMM_CLIENT=perconalab/pmm-client:3-dev-latest
 IMAGE_PMM_SERVER=perconalab/pmm-server:3-dev-latest
