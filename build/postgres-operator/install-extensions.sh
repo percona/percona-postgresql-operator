@@ -25,19 +25,29 @@ if [[ ${STORAGE_FORCE_PATH_STYLE} == "true" ]]; then
 fi
 
 for installed in "${PGDATA_EXTENSIONS}"/*.installed; do
-	filename=$(basename -- "${installed}")
-	key=${filename%.*}
-	if [[ ${key} == "*" ]]; then
+	if [[ ! -e ${installed} ]]; then
 		continue
 	fi
+	filename=$(basename -- "${installed}")
+	key=${filename%.*}
 
-	if [[ ! ${extensions[*]} =~ ${key} ]]; then
+	requested=false
+	for ext in "${extensions[@]}"; do
+		if [[ ${ext} == "${key}" ]]; then
+			requested=true
+			break
+		fi
+	done
+
+	if [[ ${requested} == "false" ]]; then
 		echo "Uninstalling extension: ${key}"
 		/usr/local/bin/extension-installer \
 			"${args[@]}" \
 			-key "${key}" \
 			-uninstall
-		rm -f "${installed}"
+		# Clear sibling version markers for this extension so any remaining requested version is reinstalled
+		# after uninstall removes shared .so/.control files (e.g., stale markers left by previous releases).
+		rm -f "${installed}" "${PGDATA_EXTENSIONS}/${key%-pg*}"-pg*.installed
 	fi
 done
 
