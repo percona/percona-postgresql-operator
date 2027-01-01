@@ -47,7 +47,7 @@ When you enable built-in extensions, the Operator appends or sets the following 
 | Parameter | Value |
 | --------- | ----- |
 | `shared_preload_libraries` | Appended with `pg_stat_statements` |
-| `pg_stat_statements.track` | `all` |
+| `pg_stat_statements.track` | `all` when the `crVersion` is earlier than 3.2.0. Starting with `crVersion` 3.2.0, you [can override this parameter](#postgresql-parameters-that-can-be-overridden). |
 
 **When `spec.extensions.pg_stat_monitor.enabled` is `true`:**
 
@@ -100,6 +100,20 @@ The following parameters are set by the Operator but you can override them via `
 | `archive_timeout` | `60s` |
 | `huge_pages` | `try` or `off` (computed from resource limits) |
 | `restore_command` | `pgbackrest --stanza=db archive-get %f "%p"`|
+| `pg_stat_statements.track` | `top` when `spec.extensions.pg_stat_statements.enabled` is `true` and the `crVersion` is 3.2.0 or higher |
+
+!!! note
+
+    When you update the `crVersion` of an existing cluster to 3.2.0, `pg_stat_statements.track` changes from `all` to `top`. PostgreSQL then stops tracking nested statements, such as statements inside functions. To keep tracking them, set the parameter to `all` in the Custom Resource:
+
+    ```yaml
+    spec:
+      patroni:
+        dynamicConfiguration:
+          postgresql:
+            parameters:
+              pg_stat_statements.track: all
+    ```
 
 ## Custom Resource options with modification limits
 

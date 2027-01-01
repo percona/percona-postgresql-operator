@@ -114,7 +114,7 @@ func TestPostgreSQLParameters(t *testing.T) {
 		})
 	})
 
-	t.Run("crVersion >= 3.2.0 user value is honoured", func(t *testing.T) {
+	t.Run("crVersion >= 3.2.0 user value is honored", func(t *testing.T) {
 		cluster := newCluster("3.2.0")
 		cluster.Spec.PostgresVersion = 17
 		assert.NilError(t, cluster.Default(context.Background(), nil))
