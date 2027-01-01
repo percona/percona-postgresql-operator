@@ -9,6 +9,7 @@ mkdocs-git-revision-date-localized-plugin
 mkdocs-material-extensions
 mkdocs-bootstrap-tables-plugin
 mkdocs-section-index
+mkdocs-redirects
 mkdocs-htmlproofer-plugin
 mkdocs-meta-descriptions-plugin
 mike

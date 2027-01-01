@@ -261,7 +261,7 @@ Common fields are:
 
 | Value | Meaning |
 | --- | --- |
-| `""` | Backup is created but not processed yet. |
+| `""` | Backup is created but not processed yet, or it waits for another backup of the same cluster to finish. |
 | `Starting` | The Operator is preparing the backup Job. |
 | `Running` | Backup is in progress. |
 | `Succeeded` | Backup completed successfully. |

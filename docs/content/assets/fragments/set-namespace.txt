@@ -1,0 +1,11 @@
+Set the namespace where your cluster runs as an environment variable. The commands on this page use it:
+
+```bash
+export NAMESPACE=<namespace>
+```
+
+If the namespace doesn't exist yet, create it:
+
+```bash
+kubectl create namespace $NAMESPACE
+```

@@ -1,31 +1,65 @@
 # Persistent Volume
 
-Percona Operator for PostgreSQL uses [Kubernetes Persistent Volumes :octicons-link-external-16:](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) for PostgreSQL data. You can use the same mechanism for backups on a volume attached to the pgBackRest Pod.
+A volume repository keeps backups on a [Persistent Volume :octicons-link-external-16:](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) attached to the pgBackRest repository host Pod. It needs no credentials, and the default Custom Resource already defines one, `repo1`. The volume is in the same Kubernetes cluster as your database, so it doesn't protect your data if you lose the cluster. For that, add a [cloud repository](backups-storage.md#choose-your-storage) too.
 
-The Operator creates a Persistent Volume when it provisions the cluster. The default backup repository on a volume is `repo1` in `backups.pgbackrest.repos`:
+## Before you start
 
-```yaml
-...
-backups:
-  pgbackrest:
+You need the following:
+
+* A Storage Class that can provision the volume. Without `storageClassName`, Kubernetes uses the default Storage Class of your cluster.
+* The namespace of your cluster in an environment variable:
+
+    --8<-- "set-namespace.txt"
+
+## Configure the repository {.power-number}
+
+1. In the `deploy/cr.yaml` Custom Resource, define the repository in `backups.pgbackrest.repos`. The default configuration looks like this:
+
+    ```yaml
     ...
-    global:
-      repo1-path: /pgbackrest/postgres-operator/cluster1/repo1
-    ...
-    repos:
-    - name: repo1
-      volume:
-        volumeClaimSpec:
-          accessModes:
-          - ReadWriteOnce
-          resources:
-            requests:
-              storage: 1Gi
+    backups:
+      pgbackrest:
+        ...
+        repos:
+        - name: repo1
+          volume:
+            volumeClaimSpec:
+              accessModes:
+              - ReadWriteOnce
+              resources:
+                requests:
+                  storage: 1Gi
+    ```
+
+    * Set `storage` to a size that fits your backups and the archived WAL.
+    * To use a specific [Storage Class :octicons-link-external-16:](https://kubernetes.io/docs/concepts/storage/storage-classes/), set [`storageClassName`](operator.md#backupspgbackrestreposvolumevolumeclaimspecstorageclassname) in `volumeClaimSpec`.
+    * You don't need to set `repo1-path`. The volume is mounted at `/pgbackrest/repo1`, and the Operator uses this path by default. If you set another path, keep it inside this directory. Otherwise, pgBackRest can't create the repository and the cluster has no backups.
+
+2. Apply the Custom Resource:
+
+    ```bash
+    kubectl apply -f deploy/cr.yaml -n $NAMESPACE
+    ```
+
+## Verify
+
+When the volume is bound, the Operator creates the pgBackRest stanza in the repository. Check the repository status:
+
+```bash
+kubectl get pg cluster1 -n $NAMESPACE \
+  -o jsonpath='{range .status.pgbackrest.repos[*]}{.name}{": stanzaCreated="}{.stanzaCreated}{"\n"}{end}'
 ```
 
-This configuration is enough to run backups. To use a specific [Storage Class :octicons-link-external-16:](https://kubernetes.io/docs/concepts/storage/storage-classes/), set it in `volumeClaimSpec` as described in the [Operator Custom Resource options](operator.md#backupspgbackrestreposvolumevolumeclaimspecstorageclassname).
+The `repo1` repository is ready when its line shows `stanzaCreated=true`.
 
 ## Next steps
 
-[Make an on-demand backup](backups-ondemand.md){.md-button}
-[Make a scheduled backup](backups-schedule.md){.md-button}
+Your repository is ready. To make backups to it regularly, set a schedule:
+
+[Schedule backups :material-arrow-right:](backups-schedule.md){.md-button}
+
+## See also
+
+* [Make an on-demand backup](backups-ondemand.md) to take a backup now, for example before an upgrade.
+* [Backup encryption](backup-encryption.md) to encrypt the backups in the repository.
+* [Backup retention](backup-retention.md) to control how many backups the repository keeps.

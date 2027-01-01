@@ -14,7 +14,7 @@ Note that the Operator supports both PMM2 and PMM3. The decision on what PMM ver
 
 To use PMM, ensure that the PMM client image is compatible with the PMM Server version. Check [Percona certified images](../images.md) for the correct client image.
 
-For how to configure monitoring with PMM see the [documentation](../monitoring-tutorial.md).
+For how to configure monitoring with PMM see the [documentation](../monitoring.md).
 
 ### Improved monitoring for clusters in multi-region or multi-namespace deployments in PMM
 

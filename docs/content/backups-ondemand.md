@@ -1,31 +1,41 @@
-# Making on-demand backups
+# Make an on-demand backup
 
-To make an on-demand backup manually, you need a backup configuration file. You can use the example of the backup configuration file [deploy/backup.yaml :octicons-link-external-16:](https://raw.githubusercontent.com/percona/percona-postgresql-operator/v{{ release }}/deploy/backup.yaml):
+An on-demand backup runs once, when you create a `PerconaPGBackup` object. Make one before a risky change, such as an upgrade or a schema migration, or when you need a restore point outside the schedule. For backups that run on their own, see [Schedule backups](backups-schedule.md).
 
-```yaml
-apiVersion: pgv2.percona.com/v2
-kind: PerconaPGBackup
-metadata:
-  name: backup1
-spec:
-  pgCluster: cluster1
-  repoName: repo1
-#  options:
-#  - --type=full
-```
+## Before you start
 
-Here's a sequence of steps to follow:
-{.power-number}
+* A running cluster. The examples use `cluster1`.
+* A backup repository defined in the `backups.pgbackrest.repos` subsection of the Custom Resource. To set one up, see [Configure storage for backups](backups-storage.md).
+* The namespace of your cluster in an environment variable:
 
-1. Before you start, make sure you have [configured a backup storage](backups-storage.md).
-2. In the `deploy/backup.yaml` configuration file, specify the cluster name and the repository name to be used for backups. The repository name must be the same as the one you defined in the [backup storage configuration](backups-storage.md). It must also match the repository name specified in the `backups.pgbackrest.manual` subsection of the `deploy/cr.yaml` file.
-3. If needed, you can add any 
-[pgBackRest command line options :octicons-link-external-16:](https://pgbackrest.org/configuration.html).
+    --8<-- "set-namespace.txt"
 
-4. Make a backup with the following command (modify the `-n postgres-operator` parameter if your database cluster resides in a different namespace):
+## Make a backup {.power-number}
+
+1. Create the backup configuration file. You can start from the example [deploy/backup.yaml :octicons-link-external-16:](https://raw.githubusercontent.com/percona/percona-postgresql-operator/v{{ release }}/deploy/backup.yaml):
+
+    ```yaml title="backup.yaml"
+    apiVersion: pgv2.percona.com/v2
+    kind: PerconaPGBackup
+    metadata:
+      name: backup1
+    spec:
+      pgCluster: cluster1
+      repoName: repo1
+    #  options:
+    #  - --type=full
+    ```
+
+    * `pgCluster` is the name of your cluster.
+    * `repoName` is one of the repositories defined in `backups.pgbackrest.repos`, such as `repo1`.
+    * `options` takes [pgBackRest command line options :octicons-link-external-16:](https://pgbackrest.org/command.html#command-backup). For example, `--type=full` makes a full backup. Without `--type`, pgBackRest makes an incremental backup, or a full one if the repository has none yet.
+
+    The Operator copies the repository name and options from this object to the `backups.pgbackrest.manual` subsection of the cluster's Custom Resource when the backup starts. You don't need to edit that subsection, and any values you set there are replaced.
+
+2. Start the backup:
 
     ```bash
-    kubectl apply -f deploy/backup.yaml -n postgres-operator
+    kubectl apply -f backup.yaml -n $NAMESPACE
     ```
 
     ??? example "Expected output"
@@ -34,31 +44,43 @@ Here's a sequence of steps to follow:
         perconapgbackup.pgv2.percona.com/backup1 created
         ```
 
-5. Making a backup takes time. Use the `kubectl get pg-backup` command to track the backup progress. When finished, backup should obtain the `Succeeded` status:
+## Verify
 
-    ```bash
-    kubectl get pg-backup backup1 -n postgres-operator
+A backup takes time, depending on the size of your data. Check its status:
+
+```bash
+kubectl get pg-backup backup1 -n $NAMESPACE
+```
+
+The backup is complete when its status is `Succeeded`.
+
+??? example "Expected output"
+
+    ``` {.text .no-copy}
+    NAME      CLUSTER    REPO    DESTINATION   STATUS      TYPE   COMPLETED   AGE
+    backup1   cluster1   repo1                 Succeeded   incr   3m38s       3m53s
     ```
-    ???+ example "Expected output"
 
-        ``` {.text .no-copy}
-        NAME      CLUSTER    REPO    DESTINATION   STATUS      TYPE   COMPLETED   AGE
-        backup1   cluster1   repo1                 Succeeded   incr   3m38s       3m53s
-        ```
+To list all backups of the clusters in the namespace, run `kubectl get pg-backup -n $NAMESPACE`.
 
-!!! tip
+## Troubleshooting
 
-    To list available backups, run:
+### The backup doesn't start while another backup runs
 
-    ```bash
-    kubectl get pg-backup -n postgres-operator
-    ```
+**Cause:** The Operator runs one backup per cluster at a time. A new backup waits until the running one finishes. While it waits, its `STATUS` column is empty.
+
+**Fix:** Wait for the running backup to finish. To see which backups are running, list them with `kubectl get pg-backup -n $NAMESPACE`. To confirm that a backup is waiting, run `kubectl describe pg-backup <backup-name> -n $NAMESPACE` and look for the `LeaseAlreadyHeld` reason in the conditions.
+
+For other failures, see [Troubleshooting](debug.md).
 
 ## Next steps
 
-[Restore from a backup](backups-restore-inplace.md){.md-button}
+Check that you can restore from your backups. Choose a restore method for your case:
 
-## Useful links
+[Restore options :material-arrow-right:](backups-restore.md){.md-button}
 
-* [Backup retention](backup-retention.md)
-* [Restore options](backups-restore.md) 
+## See also
+
+* [Schedule backups](backups-schedule.md) to make backups on a regular basis.
+* [Backup retention](backup-retention.md) to control how many backups the repository keeps.
+* [Delete a backup](backups-delete.md) to remove backups you no longer need.

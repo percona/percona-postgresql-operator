@@ -4,16 +4,21 @@
 
     Azure Blob Storage support is currently in tech preview.
 
-To use [Microsoft Azure Blob Storage :octicons-link-external-16:](https://azure.microsoft.com/en-us/services/storage/blobs/) for backups, you need the following:
+Use [Microsoft Azure Blob Storage :octicons-link-external-16:](https://azure.microsoft.com/en-us/services/storage/blobs/) as a backup repository. pgBackRest authenticates to the container with the storage account name and key that you store in a Kubernetes Secret.
 
-* Azure container name
-* Azure Storage account name and key, stored in a [Kubernetes Secret :octicons-link-external-16:](https://kubernetes.io/docs/concepts/configuration/secret/)
+## Before you start
 
-## Configuration steps {.power-number}
+To use Microsoft Azure Blob Storage for backups, you need the following:
 
-The examples below use the `repo4` repository name.
+* An Azure Storage account and a container in it for backups.
+* The name and an access key of the storage account.
+* The namespace of your cluster in an environment variable:
 
-1. Encode the Azure Storage credentials and the pgBackRest repo name that you will use for backups with base64:
+    --8<-- "set-namespace.txt"
+
+## Configure the repository {.power-number}
+
+1. Encode the storage account credentials for the repository with base64. The examples use the repository name `repo4`:
 
     === ":simple-linux: Linux"
 
@@ -35,7 +40,7 @@ The examples below use the `repo4` repository name.
         EOF
         ```
 
-2. Create the Secret manifest and set `data.azure.conf` to the encoded string. The following is the example of the  cluster1-pgbackrest-secrets.yaml Secret file:
+2. Create the Secret manifest, for example `cluster1-pgbackrest-secrets.yaml`. Set `data.azure.conf` to the encoded string:
 
     ```yaml
     apiVersion: v1
@@ -47,19 +52,19 @@ The examples below use the `repo4` repository name.
       azure.conf: <base64-encoded-configuration-contents>
     ```
 
-    You can store credentials for several repositories in one Secret by adding separate data keys.
+    To store credentials for several repositories in one Secret, add a data key for each.
 
-3. Create the Secrets object from this yaml file. Replace `<namespace>` with your namespace:
+3. Create the Secret:
 
     ```bash
-    kubectl apply -f cluster1-pgbackrest-secrets.yaml -n <namespace>
+    kubectl apply -f cluster1-pgbackrest-secrets.yaml -n $NAMESPACE
     ```
 
-4. Update the `deploy/cr.yaml` Custom Resource:
-    
-    * Reference the Secret in `backups.pgbackrest.configuration`
-    * Provide the backup directory path in [backups.pgbackrest.global](operator.md#backupspgbackrestglobal) with the pgBackRest `path` option (for example `repo4-path`). The repository name must match the name used when encoding credentials
-    * Specify the Azure container name under `repos`
+4. In the `deploy/cr.yaml` Custom Resource, configure the `backups.pgbackrest` subsection:
+
+    * In `configuration`, reference the Secret.
+    * In `repos`, add the repository with the container name. Use the same repository name as in the credentials.
+    * Optional: in [`global`](operator.md#backupspgbackrestglobal), set a path in the container with `repo4-path`, such as `/pgbackrest/postgres-operator/cluster1/repo4`, which includes the namespace and the cluster name. Without it, the Operator uses `/pgbackrest/repo4`. If other clusters use the same container, set a path unique to this cluster. Otherwise, [backups fail in one of the clusters](debug-backups.md#repository-path-shared). If you change the path later, [create the stanza at the new path](debug-backups.md#repository-path-changed) yourself, because the Operator doesn't do it.
 
     ```yaml
     ...
@@ -79,13 +84,31 @@ The examples below use the `repo4` repository name.
             container: "<YOUR_AZURE_CONTAINER>"
     ```
 
-5. Apply the cluster Custom Resource:
+5. Apply the Custom Resource:
 
     ```bash
-    kubectl apply -f deploy/cr.yaml -n <namespace>
+    kubectl apply -f deploy/cr.yaml -n $NAMESPACE
     ```
+
+## Verify
+
+When the Operator can reach the container, it creates the pgBackRest stanza in the repository. Check the repository status:
+
+```bash
+kubectl get pg cluster1 -n $NAMESPACE \
+  -o jsonpath='{range .status.pgbackrest.repos[*]}{.name}{": stanzaCreated="}{.stanzaCreated}{"\n"}{end}'
+```
+
+The `repo4` repository is ready when its line shows `stanzaCreated=true`.
 
 ## Next steps
 
-[Make an on-demand backup](backups-ondemand.md){.md-button}
-[Make a scheduled backup](backups-schedule.md){.md-button}
+Your repository is ready. To make backups to it regularly, set a schedule:
+
+[Schedule backups :material-arrow-right:](backups-schedule.md){.md-button}
+
+## See also
+
+* [Make an on-demand backup](backups-ondemand.md) to take a backup now, for example before an upgrade.
+* [Backup encryption](backup-encryption.md) to encrypt the backups in the storage.
+* [Backup retention](backup-retention.md) to control how many backups the repository keeps.

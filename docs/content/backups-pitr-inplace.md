@@ -74,7 +74,7 @@ Here's the sequence of steps to follow:
 
 ## Specify a base backup for point-in-time restore
 
-By default, the Operator uses the latest successful full backup as the base. You can select another base backup by its ID and pass it with the `--set` option in the restore configuration file.
+By default, the base is the latest backup of any type (full, differential, or incremental) that finished before your target time. You can select another base backup by its ID and pass it with the `--set` option in the restore configuration file.
 
 To get the backup ID, do the following:
 

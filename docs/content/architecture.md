@@ -29,7 +29,7 @@ This workflow shows how cluster components work together:
 3. **PostgreSQL** executes queries. **Writes** go to the **primary**. **Reads** can target the primary or **replicas**.
 4. Primary streams WAL to replicas via instance Services
 5. Patroni monitors the cluster state and coordinates the leader elections if the primary node fails
-6. pgBackRest makes backups according the schedule that you defined or when you manually create a backup object. pgBackRest saves backups to the backup storage your configured. To learn more about backups, their workflow and setup, refer to the [About backups](backups.md)
+6. pgBackRest makes backups according the schedule that you defined or when you manually create a backup object. pgBackRest saves backups to the backup storage your configured. To learn more about backups, their workflow and setup, refer to [Backup and restore](backups.md)
 7. PMM Client collects performance metrics and sends them to the PMM Server for you to see and analyze. See [Monitor the database with PMM](monitoring.md) to learn more.
 8. When [persistent logging](persistent-logging.md) is enabled, the `logs` sidecar reads PostgreSQL and pgBackRest client logs from the instance data volume and ships them. The paired `logrotate` sidecar keeps on-disk log growth under control. See [Log rotation](log-rotation.md).
 
