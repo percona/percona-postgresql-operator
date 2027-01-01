@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -79,6 +80,37 @@ func TestPerconaPGCluster_BackupsEnabled(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			actual := tt.spec.Backups.IsEnabled()
 			assert.Equal(t, tt.expected, actual)
+		})
+	}
+}
+
+func TestBackups_GetTrackLatestRestorableTimeInterval(t *testing.T) {
+	tests := map[string]struct {
+		interval *metav1.Duration
+		expected time.Duration
+	}{
+		"unset keeps the previous hard-coded 10s": {
+			interval: nil,
+			expected: 10 * time.Second,
+		},
+		"set": {
+			interval: &metav1.Duration{Duration: 5 * time.Minute},
+			expected: 5 * time.Minute,
+		},
+		"zero falls back to the default": {
+			interval: &metav1.Duration{},
+			expected: 10 * time.Second,
+		},
+		"negative falls back to the default": {
+			interval: &metav1.Duration{Duration: -time.Second},
+			expected: 10 * time.Second,
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			b := Backups{TrackLatestRestorableTimeInterval: tt.interval}
+			assert.Equal(t, tt.expected, b.GetTrackLatestRestorableTimeInterval())
 		})
 	}
 }

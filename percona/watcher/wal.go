@@ -57,7 +57,9 @@ func watchCommitTimestamps(ctx context.Context, cli client.Client, eventChan cha
 		return
 	}
 
-	log.Info("Watching commit timestamps")
+	interval := cr.Spec.Backups.GetTrackLatestRestorableTimeInterval()
+
+	log.Info("Watching commit timestamps", "interval", interval.String())
 
 	execCli, err := clientcmd.NewClient()
 	if err != nil {
@@ -65,7 +67,7 @@ func watchCommitTimestamps(ctx context.Context, cli client.Client, eventChan cha
 		return
 	}
 
-	ticker := time.NewTicker(10 * time.Second)
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for {
@@ -76,6 +78,12 @@ func watchCommitTimestamps(ctx context.Context, cli client.Client, eventChan cha
 			if err != nil {
 				log.Error(err, "get cluster")
 				return
+			}
+
+			if newInterval := localCr.Spec.Backups.GetTrackLatestRestorableTimeInterval(); newInterval != interval {
+				log.Info("Changing WAL watcher interval", "from", interval.String(), "to", newInterval.String())
+				interval = newInterval
+				ticker.Reset(interval)
 			}
 
 			if !localCr.Spec.Backups.IsEnabled() {
