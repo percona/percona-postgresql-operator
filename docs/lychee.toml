@@ -23,10 +23,6 @@ exclude_loopback = true
 
 exclude = [
   '^https?://(www\.)?example\.(com|org|net)(/|$)',
-  # Operator 1.x HTML docs were removed. docs.percona.com/legacy-documentation/
-  # has only PDFs, and none for 1.6.0. Remove this line once the links in
-  # versions.md and update-backup-restore.md point to a page that exists.
-  '^https://docs\.percona\.com/percona-operator-for-postgresql/1\.0/',
 ]
 
 # Generated CRD reference kept by the developers. It isn't published (see exclude_docs in docs/mkdocs-base.yml).
