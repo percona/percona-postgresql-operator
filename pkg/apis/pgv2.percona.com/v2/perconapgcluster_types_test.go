@@ -894,6 +894,129 @@ func TestPerconaPGCluster_ToCrunchy(t *testing.T) {
 	}
 }
 
+func TestPerconaPGCluster_ToCrunchy_MCPUser(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, crunchyv1beta1.AddToScheme(scheme))
+	require.NoError(t, AddToScheme(scheme))
+
+	mcpUser := crunchyv1beta1.PostgresUserSpec{
+		Name:    UserMCP,
+		Options: "NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT 20",
+		Password: &crunchyv1beta1.PostgresPasswordSpec{
+			Type: crunchyv1beta1.PostgresPasswordTypeAlphaNumeric,
+		},
+	}
+
+	newCluster := func(crVersion string, users []crunchyv1beta1.PostgresUserSpec, pmm bool) *PerconaPGCluster {
+		cr := &PerconaPGCluster{
+			ObjectMeta: metav1.ObjectMeta{Name: "test-cluster", Namespace: "test-namespace"},
+			Spec: PerconaPGClusterSpec{
+				CRVersion:       crVersion,
+				PostgresVersion: 17,
+				Users:           users,
+				InstanceSets: PGInstanceSets{{
+					Name:     "instance1",
+					Replicas: new(int32(1)),
+					DataVolumeClaimSpec: corev1.PersistentVolumeClaimSpec{
+						AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
+					},
+				}},
+				Backups: Backups{PGBackRest: PGBackRestArchive{
+					Repos: []crunchyv1beta1.PGBackRestRepo{{Name: "repo1"}},
+				}},
+			},
+		}
+		if pmm {
+			cr.Spec.PMM = &PMMSpec{Enabled: true}
+		}
+		return cr
+	}
+
+	userNames := func(users []crunchyv1beta1.PostgresUserSpec) []string {
+		names := make([]string, len(users))
+		for i, u := range users {
+			names[i] = string(u.Name)
+		}
+		return names
+	}
+
+	findUser := func(users []crunchyv1beta1.PostgresUserSpec, name string) []crunchyv1beta1.PostgresUserSpec {
+		var found []crunchyv1beta1.PostgresUserSpec
+		for _, u := range users {
+			if string(u.Name) == name {
+				found = append(found, u)
+			}
+		}
+		return found
+	}
+
+	tests := map[string]struct {
+		cr     *PerconaPGCluster
+		assert func(t *testing.T, users []crunchyv1beta1.PostgresUserSpec)
+	}{
+		"3.2.0 without users keeps the default user and adds percona-mcp": {
+			cr: newCluster("3.2.0", nil, false),
+			assert: func(t *testing.T, users []crunchyv1beta1.PostgresUserSpec) {
+				assert.Equal(t, []string{"test-cluster", UserMCP}, userNames(users))
+				assert.Equal(t, []crunchyv1beta1.PostgresUserSpec{mcpUser}, findUser(users, UserMCP))
+			},
+		},
+		"3.1.0 has no percona-mcp and no injected default user": {
+			cr: newCluster("3.1.0", nil, false),
+			assert: func(t *testing.T, users []crunchyv1beta1.PostgresUserSpec) {
+				assert.Empty(t, users)
+			},
+		},
+		"3.2.0 ignores a user-declared percona-mcp": {
+			cr: newCluster("3.2.0", []crunchyv1beta1.PostgresUserSpec{
+				{Name: "app"},
+				{Name: UserMCP, Options: "SUPERUSER"},
+			}, false),
+			assert: func(t *testing.T, users []crunchyv1beta1.PostgresUserSpec) {
+				assert.Equal(t, []string{"app", UserMCP}, userNames(users))
+				assert.Equal(t, []crunchyv1beta1.PostgresUserSpec{mcpUser}, findUser(users, UserMCP))
+			},
+		},
+		"3.2.0 with PMM has both monitor and percona-mcp": {
+			cr: newCluster("3.2.0", nil, true),
+			assert: func(t *testing.T, users []crunchyv1beta1.PostgresUserSpec) {
+				assert.Len(t, findUser(users, UserMonitoring), 1)
+				assert.Len(t, findUser(users, UserMCP), 1)
+			},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			tt.cr.Default()
+
+			actual, err := tt.cr.ToCrunchy(t.Context(), nil, scheme)
+			require.NoError(t, err)
+
+			tt.assert(t, actual.Spec.Users)
+		})
+	}
+}
+
+func TestPerconaPGCluster_MCPRoleEnabled(t *testing.T) {
+	tests := map[string]struct {
+		crVersion string
+		expected  bool
+	}{
+		"older version": {crVersion: "3.1.0", expected: false},
+		"minimum":       {crVersion: "3.2.0", expected: true},
+		"newer version": {crVersion: "3.3.0", expected: true},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			cr := &PerconaPGCluster{Spec: PerconaPGClusterSpec{CRVersion: tt.crVersion}}
+			assert.Equal(t, tt.expected, cr.MCPRoleEnabled())
+		})
+	}
+}
+
 // K8SPG-440
 func TestPGInstanceSetSpec_ToCrunchy_ExtraVolumes(t *testing.T) {
 	extraVolumes := []crunchyv1beta1.ExtraVolume{

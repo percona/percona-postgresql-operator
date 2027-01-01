@@ -5,3 +5,11 @@ resources:
 - service_account.yaml
 - role.yaml
 - role_binding.yaml
+
+patches:
+- path: mcp-cluster-rules.yaml
+  target:
+    group: rbac.authorization.k8s.io
+    version: v1
+    kind: ClusterRole
+    name: percona-postgresql-operator

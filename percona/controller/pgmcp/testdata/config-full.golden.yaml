@@ -1,0 +1,48 @@
+access:
+  subjects:
+  - kind: Group
+    name: dba-team
+  - kind: ServiceAccount
+    name: incident-bot
+    namespace: sre
+  tokens:
+  - file: /etc/pg-mcp/credentials/token.alice
+    name: alice
+clusters:
+- caFile: /etc/pg-mcp/credentials/prod-eu.orders.ca.crt
+  host: orders-primary.prod-eu.svc
+  name: orders
+  namespace: prod-eu
+  passwordFile: /etc/pg-mcp/credentials/prod-eu.orders.password
+  pmmClusterName: orders-eu
+  port: 5432
+  userFile: /etc/pg-mcp/credentials/prod-eu.orders.user
+- caFile: /etc/pg-mcp/credentials/prod-us.orders.ca.crt
+  host: orders-primary.prod-us.svc
+  name: orders
+  namespace: prod-us
+  passwordFile: /etc/pg-mcp/credentials/prod-us.orders.password
+  pmmClusterName: orders
+  port: 5432
+  userFile: /etc/pg-mcp/credentials/prod-us.orders.user
+http:
+  allowedOrigins:
+  - https://claude.ai
+pmm:
+  caFile: /etc/pg-mcp/credentials/pmm.ca.crt
+  tokenFile: /etc/pg-mcp/credentials/pmm.token
+  url: https://pmm.monitoring.svc
+tools:
+  maxDatabasesPerCall: 10
+  maxPoolsPerCluster: 2
+  queryText: Full
+  rateLimit:
+    burst: 15
+    callsPerSecond: 5
+  thresholds:
+    backupMaxAge: 36h0m0s
+    connectionsPercent: 90
+    replicationLagBytes: 128Mi
+    replicationLagSeconds: 30
+    wraparoundPercent: 40
+version: 1

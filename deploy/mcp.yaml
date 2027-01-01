@@ -1,0 +1,103 @@
+apiVersion: pgv2.percona.com/v2
+kind: PerconaPGMCPDeployment
+metadata:
+  name: mcp1
+spec:
+  image: docker.io/perconalab/percona-pg-mcp:main
+#  imagePullPolicy: IfNotPresent
+#  imagePullSecrets:
+#  - name: private-registry-credentials
+  scope:
+    clusters:
+    # Set namespace to the namespace of cluster1.
+    - namespace: default
+      name: cluster1
+#    clusterSelector:
+#      matchLabels:
+#        tier: gold
+#    namespaceSelector:
+#      matchLabels:
+#        env: prod
+  access:
+    tokens:
+    - name: admin
+      secretRef:
+        name: pg-mcp-admin-token
+#        key: token
+#    subjects:
+#    - kind: Group
+#      name: dba-team
+#    - kind: ServiceAccount
+#      namespace: sre
+#      name: incident-bot
+#  pmm:
+#    url: https://monitoring-service.pmm.svc
+#    secretRef:
+#      name: pmm-viewer-token
+#      key: token
+#    caSecretRef:
+#      name: pmm-ca
+#      key: ca.crt
+#  tls:
+#    secretName: mcp1-custom-tls
+#    extraSANs:
+#    - mcp.example.com
+  expose:
+    type: ClusterIP
+#    annotations:
+#      service.beta.kubernetes.io/aws-load-balancer-internal: "true"
+#    loadBalancerSourceRanges:
+#    - 10.0.0.0/8
+#  allowedOrigins:
+#  - https://claude.ai
+#  tools:
+#    queryText: Redacted
+#    maxDatabasesPerCall: 20
+#    maxPoolsPerCluster: 4
+#    rateLimit:
+#      callsPerSecond: 10
+#      burst: 20
+#    thresholds:
+#      replicationLagBytes: 64Mi
+#      replicationLagSeconds: 60
+#      backupMaxAge: 26h
+#      wraparoundPercent: 50
+#      connectionsPercent: 80
+#  logLevel: info
+#  replicas: 2
+#  resources:
+#    requests:
+#      cpu: 100m
+#      memory: 128Mi
+#    limits:
+#      cpu: "1"
+#      memory: 512Mi
+#  affinity:
+#    podAntiAffinity:
+#      preferredDuringSchedulingIgnoredDuringExecution:
+#      - weight: 100
+#        podAffinityTerm:
+#          topologyKey: kubernetes.io/hostname
+#          labelSelector:
+#            matchLabels:
+#              app.kubernetes.io/name: percona-pg-mcp
+#              app.kubernetes.io/instance: mcp1
+#  tolerations:
+#  - key: dedicated
+#    operator: Equal
+#    value: ops
+#    effect: NoSchedule
+#  nodeSelector:
+#    pool: ops
+#  topologySpreadConstraints:
+#  - maxSkew: 1
+#    topologyKey: topology.kubernetes.io/zone
+#    whenUnsatisfiable: ScheduleAnyway
+#    labelSelector:
+#      matchLabels:
+#        app.kubernetes.io/name: percona-pg-mcp
+#  priorityClassName: high-priority
+#  annotations:
+#    example.com/annotation: value
+#  labels:
+#    example.com/label: value

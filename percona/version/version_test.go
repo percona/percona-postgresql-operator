@@ -21,6 +21,7 @@ func TestCRDVersionLabel(t *testing.T) {
 		"perconapgclusters.pgv2.percona.com",
 		"perconapgrestores.pgv2.percona.com",
 		"perconapgupgrades.pgv2.percona.com",
+		"perconapgmcpdeployments.pgv2.percona.com",
 	}
 
 	_, filename, _, ok := runtime.Caller(0)

@@ -2,6 +2,7 @@ package v2
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"regexp"
 	"slices"
@@ -712,13 +713,17 @@ func (cr *PerconaPGCluster) ToCrunchy(ctx context.Context, postgresCluster *crun
 			log.Info(UserLogicalReplication + " user is reserved, it'll be ignored.")
 			continue
 		}
+		if user.Name == UserMCP {
+			log.Info(UserMCP + " user is reserved, it'll be ignored.")
+			continue
+		}
 		users = append(users, user)
 	}
 
 	// The crunchy layer creates a user and a database named after the cluster
 	// only when spec.users is unset, so the reserved users below would take that
 	// default away from a cluster that declares no users of its own.
-	if len(users) == 0 && (cr.PMMEnabled() || cr.LogicalReplicasEnabled()) {
+	if len(users) == 0 && (cr.PMMEnabled() || cr.LogicalReplicasEnabled() || cr.MCPRoleEnabled()) {
 		if user, ok := cr.defaultUser(); ok {
 			users = append(users, user)
 		}
@@ -740,6 +745,19 @@ func (cr *PerconaPGCluster) ToCrunchy(ctx context.Context, postgresCluster *crun
 		users = append(users, crunchyv1beta1.PostgresUserSpec{
 			Name:    UserLogicalReplication,
 			Options: "SUPERUSER REPLICATION",
+			Password: &crunchyv1beta1.PostgresPasswordSpec{
+				Type: crunchyv1beta1.PostgresPasswordTypeAlphaNumeric,
+			},
+		})
+	}
+
+	// Read-only role for MCP servers. It is created whether or not MCP is
+	// used; pg_monitor and the role settings are applied by the
+	// PerconaPGCluster controller, since ALTER ROLE options cannot express them.
+	if cr.MCPRoleEnabled() {
+		users = append(users, crunchyv1beta1.PostgresUserSpec{
+			Name:    UserMCP,
+			Options: fmt.Sprintf("NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT %d", MCPRoleConnectionLimit),
 			Password: &crunchyv1beta1.PostgresPasswordSpec{
 				Type: crunchyv1beta1.PostgresPasswordTypeAlphaNumeric,
 			},
@@ -799,6 +817,12 @@ func (cr *PerconaPGCluster) Version() *gover.Version {
 
 func (cr *PerconaPGCluster) CompareVersion(ver string) int {
 	return cr.Version().Compare(gover.Must(gover.NewVersion(ver)))
+}
+
+// MCPRoleEnabled reports whether the cluster gets the reserved read-only role
+// that MCP servers log in as.
+func (cr *PerconaPGCluster) MCPRoleEnabled() bool {
+	return cr.CompareVersion(MCPMinCRVersion) >= 0
 }
 
 type AppState string
@@ -901,6 +925,11 @@ type PerconaPGClusterStatus struct {
 	// +listMapKey=name
 	// +operator-sdk:csv:customresourcedefinitions:type=status
 	LogicalReplicas []LogicalReplicaStatus `json:"logicalReplicas,omitempty"`
+
+	// MCPRoleRevision identifies the role settings last applied to UserMCP on
+	// the current primary. The operator applies them again when it changes.
+	// +optional
+	MCPRoleRevision string `json:"mcpRoleRevision,omitempty"`
 }
 
 type StandbyStatus struct {
@@ -1878,6 +1907,17 @@ const (
 	// connects to the primary as, and that the replica streams as. It only exists
 	// while the cluster has at least one logical replica.
 	UserLogicalReplication = "logicalrepl"
+
+	// UserMCP is the reserved read-only role that MCP servers log in as.
+	// Every cluster at MCPMinCRVersion or later has it.
+	UserMCP = "percona-mcp"
+
+	// MCPRoleConnectionLimit is the CONNECTION LIMIT of UserMCP, shared by
+	// every MCP server that covers the cluster.
+	MCPRoleConnectionLimit = 20
+
+	// MCPMinCRVersion is the first crVersion that creates UserMCP.
+	MCPMinCRVersion = "3.2.0"
 )
 
 // UserMonitoring constructs the monitoring user.

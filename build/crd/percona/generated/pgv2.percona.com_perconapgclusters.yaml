@@ -16849,6 +16849,8 @@ spec:
                 x-kubernetes-list-map-keys:
                 - name
                 x-kubernetes-list-type: map
+              mcpRoleRevision:
+                type: string
               observedGeneration:
                 format: int64
                 type: integer
