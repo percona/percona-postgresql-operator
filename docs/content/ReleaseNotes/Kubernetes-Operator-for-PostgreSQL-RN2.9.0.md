@@ -64,7 +64,7 @@ If your primary cluster has a large volume of WAL files, the standby cluster may
 
 To improve the replication, you can now enable replication lag detection for your standby cluster. You set the maximum amount of WAL data the standby is allowed to lag behind. When the amount of WAL files exceeds this threshold, the primary Pod in the standby cluster is marked as `Unready`, the cluster enters the `Initializing` state and the `StandbyLagging` condition is recorded in the cluster status.
 
-This enhancement gives you a clear view of your replication health, speeds up troubleshooting, and helps prevent application downtime during disaster recovery scenarios. To learn more about it, read our [documentation](../standby.md#detect-replication-lag-for-standby-cluster).
+This enhancement gives you a clear view of your replication health, speeds up troubleshooting, and helps prevent application downtime during disaster recovery scenarios. To learn more about it, read our [documentation](../standby-lag.md).
 
 ### Centralize user identity management with LDAP authentication support
 

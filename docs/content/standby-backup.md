@@ -1,100 +1,187 @@
-# Standby cluster deployment based on pgBackRest
+# Deploy a repo-based standby cluster
 
-The pgBackRest repo-based standby is the simplest one. The following is the architecture diagram:
+A repo-based standby cluster gets the data and the write-ahead logs (WAL) of the Main site from a pgBackRest repository in object storage. Both sites reach the same repository, so the two clusters don't need a network path to each other. To compare it with the other standby types, see [Choose a standby type](standby.md#choose-a-standby-type).
 
-![image](assets/images/dr1.svg)
+![A repo-based standby: the Main site writes backups and WAL to object storage, and the DR site reads them](assets/images/dr1.svg)
 
-## pgBackrest repo based standby
+The examples use the cluster `main` at the Main site and the cluster `dr` at the DR site, the same names as the [failover](standby-failover.md) and [role swap](standby-switchover.md) guides. The repository is in Google Cloud Storage (GCS). For other storage, see [Configure storage for backups](backups-storage.md).
 
-1. This solution describes two Kubernetes clusters in different regions, clouds or running in hybrid mode (on-premises and cloud). One cluster is Main and the other is Disaster Recovery (DR)
+## Before you start
 
-2. Each cluster includes the following components:
+* The Operator installed at both sites. See [Installation guidelines](System-Requirements.md#installation-guidelines).
+* A bucket that both sites can reach, and the credentials for it.
+* The namespaces of both clusters in environment variables. The commands on this page use them:
 
-    1. Percona Operator
-    2. PostgreSQL cluster
-    3. pgBackrest
-    4. pgBouncer
+    ```bash
+    export MAIN_NAMESPACE=main-pg
+    export DR_NAMESPACE=dr-pg
+    ```
 
-3. pgBackrest on the Main site streams backups and Write Ahead Logs (WALs) to the object storage
+    If the namespaces don't exist yet, create them. When the sites run in different Kubernetes clusters, run each command against its own cluster:
 
-4. pgBackrest on the DR site takes these backups and streams them to the standby cluster
+    ```bash
+    kubectl create namespace $MAIN_NAMESPACE
+    kubectl create namespace $DR_NAMESPACE
+    ```
 
-## Deploy disaster recovery for PostgreSQL on Kubernetes
+## Configure the Main site {.power-number}
 
-### Configure Main site
+1. Create the Secret with the storage credentials in the Main namespace, as [Google Cloud Storage](backups-storage-gcs.md) describes. The examples call it `main-pgbackrest-secrets`.
 
-1. Deploy the Operator [using your favorite method](System-Requirements.md#installation-guidelines). Once installed, configure the Custom Resource manifest, so that pgBackrest starts using the Object Storage of your choice. Skip this step if you already have it configured.
-
-2. Configure the `backups.pgbackrest.repos` section by adding the necessary configuration. The below example is for Google Cloud Storage (GCS):
+2. In the Custom Resource of the Main cluster, configure the repository in the `backups.pgbackrest` subsection:
 
     ```yaml
+    metadata:
+      name: main
     spec:
       backups:
-        configuration:
-          - secret:
-              name: main-pgbackrest-secrets
         pgbackrest:
+          configuration:
+            - secret:
+                name: main-pgbackrest-secrets
           repos:
           - name: repo1
             gcs:
-              bucket: MY-BUCKET
+              bucket: <YOUR_GCS_BUCKET>
     ```
 
-    The `main-pgbackrest-secrets` value contains the keys for GCS. Read more about the configuration in the [backup and restore tutorial](backups.md).
-
-3. Once configured, apply the custom resource:
+3. Apply the Custom Resource:
 
     ```bash
-    kubectl apply -f deploy/cr.yaml 
+    kubectl apply -f deploy/cr.yaml -n $MAIN_NAMESPACE
     ```
 
     ??? example "Expected output"
 
-        ```{.bash .no-copy}
-        perconapgcluster.pg.percona.com/standby created
+        ```{.text .no-copy}
+        perconapgcluster.pgv2.percona.com/main created
         ```
 
-    The backups should appear in the object storage. By default pgBackrest puts them into the pgbackrest folder.
+4. Check that the Main site writes to the repository. The repository is ready when its line shows `stanzaCreated=true`, and the initial backup reaches `Succeeded`:
 
-
-### Configure DR site
-
-The configuration of the disaster recovery site is similar [to that of the Main site](#configure-main-site), with the  difference in standby settings.
-
-The following manifest has `standby.enabled` set to `true` and points to the `repoName` where backups are (GCS in our case). Optionally, add `standby.maxAcceptableLag` to enable [replication lag detection](standby.md#detect-replication-lag-for-standby-cluster). Check the [known limitation for this standby type](standby.md#known-limitation-for-a-repo-based-standby-cluster) and [choose the threshold](standby.md#choose-the-lag-threshold) accordingly.
-
-```yaml
-metadata:
-  name: standby
-spec: 
-...
-  backups:
-    configuration:
-      - secret:
-          name: standby-pgbackrest-secrets
-    pgbackrest:
-      repos:
-      - name: repo1
-        gcs:
-          bucket: MY-BUCKET
-  standby:
-    enabled: true
-    repoName: repo1
-    # maxAcceptableLag: 64Mi  # optional: enables replication lag detection
-```
-
-Deploy the standby cluster by applying the manifest:
-
-```bash
-kubectl apply -f deploy/cr.yaml
-```
-
-??? example "Expected output"
-
-    ```{.bash .no-copy}
-    perconapgcluster.pg.percona.com/standby created
+    ```bash
+    kubectl get pg main -n $MAIN_NAMESPACE \
+      -o jsonpath='{range .status.pgbackrest.repos[*]}{.name}{": stanzaCreated="}{.stanzaCreated}{"\n"}{end}'
+    kubectl get pg-backup -n $MAIN_NAMESPACE
     ```
 
-### Copy the user and pgBouncer passwords
+## Use the same repository path at both sites
 
-After you deploy the standby, copy the user passwords and the pgBouncer password from the Main site to the DR site, so that applications and pgBouncer can log in after you promote the DR cluster. Follow [Prepare the user passwords](standby-failover.md#prepare-the-user-passwords).
+The DR site reads the backups and WAL from the same bucket and the same path as the Main site. Without `repo1-path` in `backups.pgbackrest.global`, the Operator uses `/pgbackrest/repo1`. The examples on this page set no path at either site, so both use `/pgbackrest/repo1`.
+
+If you use another repo name, change it in the following commands.
+
+If your Main site sets a path, use the same path at the DR site. To check, read the effective path of the Main site:
+
+```bash
+kubectl get configmap main-pgbackrest-config -n $MAIN_NAMESPACE \
+  -o jsonpath='{.data.pgbackrest_instance\.conf}' | grep repo1-path
+```
+
+Also use the same repository name at both sites. The name is part of the option names, such as `repo1-path` and the `repo1-` credentials in the Secret.
+
+## Configure the DR site {.power-number}
+
+1. Create a Secret with the same storage credentials in the DR namespace. The examples call it `dr-pgbackrest-secrets`.
+
+2. In the Custom Resource of the DR cluster, configure the same repository and the `standby` subsection:
+
+    ```yaml
+    metadata:
+      name: dr
+    spec:
+      backups:
+        pgbackrest:
+          configuration:
+            - secret:
+                name: dr-pgbackrest-secrets
+          # Only if the Main site sets a path:
+          # global:
+          #   repo1-path: <the path of the Main site>
+          repos:
+          - name: repo1
+            gcs:
+              bucket: <YOUR_GCS_BUCKET>
+      standby:
+        enabled: true
+        repoName: repo1
+        # maxAcceptableLag: 64Mi
+    ```
+
+    * `standby.enabled: true` makes the cluster a standby.
+    * `standby.repoName` is the repository that the standby reads from.
+    * `standby.maxAcceptableLag` is optional. It turns on lag detection. For a repo-based standby, read the [known limitation](standby-lag.md#known-limitation-for-a-repo-based-standby-cluster) and [choose the threshold](standby-lag.md#choose-the-lag-threshold) first.
+
+3. Apply the Custom Resource:
+
+    ```bash
+    kubectl apply -f deploy/cr.yaml -n $DR_NAMESPACE
+    ```
+
+    ??? example "Expected output"
+
+        ```{.text .no-copy}
+        perconapgcluster.pgv2.percona.com/dr created
+        ```
+
+4. Copy the user and pgBouncer passwords from the Main site to the DR site, so that applications and pgBouncer can log in after a promotion. Follow [Prepare the DR site for promotion](standby-prepare.md).
+
+## Verify
+
+1. Get the primary Pod of each cluster:
+
+    ```bash
+    DR_PRIMARY=$(kubectl get pod -n $DR_NAMESPACE \
+      -l postgres-operator.crunchydata.com/cluster=dr,postgres-operator.crunchydata.com/role=primary \
+      -o jsonpath='{.items[0].metadata.name}')
+    MAIN_PRIMARY=$(kubectl get pod -n $MAIN_NAMESPACE \
+      -l postgres-operator.crunchydata.com/cluster=main,postgres-operator.crunchydata.com/role=primary \
+      -o jsonpath='{.items[0].metadata.name}')
+    ```
+
+2. Check the Patroni state of the DR cluster:
+
+    ```bash
+    kubectl exec -n $DR_NAMESPACE "$DR_PRIMARY" -c database -- patronictl list
+    ```
+
+    One member is the `Standby Leader` in the `in archive recovery` state.
+
+3. Check that changes reach the DR site. Create a table at the Main site:
+
+    ```bash
+    kubectl exec -n $MAIN_NAMESPACE "$MAIN_PRIMARY" -c database -- \
+      psql -c "CREATE TABLE dr_check (id int); INSERT INTO dr_check VALUES (1);"
+    ```
+
+    A repo-based standby gets the change when the WAL segment is archived, by default within 60 seconds. Then read the table at the DR site:
+
+    ```bash
+    kubectl exec -n $DR_NAMESPACE "$DR_PRIMARY" -c database -- \
+      psql -c "SELECT * FROM dr_check;"
+    ```
+
+    When the row is there, drop the table at the Main site with `DROP TABLE dr_check;`.
+
+## Troubleshooting
+
+### The standby cluster doesn't start and the Operator reports `InvalidStandbyConfiguration`
+
+**Symptom:** The cluster stays in the `initializing` state. `kubectl describe postgrescluster dr -n $DR_NAMESPACE` shows a warning event with the reason `InvalidStandbyConfiguration` and the message `spec.standby: Invalid value: "dr": Standby requires a host or repoName to be enabled`. `kubectl describe pg dr` doesn't show this event.
+
+**Cause:** `standby.enabled` is `true`, but the Custom Resource sets neither `standby.repoName` nor `standby.host`.
+
+**Fix:** Set `standby.repoName`, `standby.host`, or both, and apply the Custom Resource again.
+
+For other failures, see [Troubleshooting](debug.md).
+
+## Next steps
+
+The standby follows the Main site. To get a signal when it falls behind, turn on lag detection:
+
+[Monitor standby lag :material-arrow-right:](standby-lag.md){.md-button}
+
+## See also
+
+* [Fail over to the standby cluster](standby-failover.md) when the Main site is lost.
+* [Swap roles between the Main and DR sites](standby-switchover.md) for a planned move. A repo-based Main site needs a rebuild after the swap.
