@@ -51,6 +51,9 @@ by adding marketing-requested elements
 {% elif page and page.title and not page.is_homepage %}
 {% set title = title ~ " - " ~ page.title %}
 {% endif %}
+{% if page and page.meta and page.meta.robots %}
+  <meta name="robots" content="{{ page.meta.robots }}" />
+{% endif %}
 <meta property="og:type" content="website" />
 <meta property="og:title" content="{{ title }}" />
 {# mike appends the deployed version to site_url, for example .../3.1.1/. #}

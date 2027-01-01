@@ -1,6 +1,4 @@
 document.addEventListener('DOMContentLoaded', function () {  
- var searchInput = document.querySelector('.md-search__input');  
- if (!searchInput || typeof posthog === 'undefined') return;
 
  // Auto-detect which operator product this is from the URL path  
  var path = window.location.pathname;  
@@ -14,8 +12,9 @@ document.addEventListener('DOMContentLoaded', function () {
  if (!product) return;
 
  var debounceTimer;  
- searchInput.addEventListener('input', function () {  
- var query = this.value.trim();  
+ document.addEventListener('input', function (event) {
+ if (!event.target.matches('.topbar-search .ais-SearchBox-input') || typeof posthog === 'undefined') return;
+ var query = event.target.value.trim();
  if (query.length < 3) return; // skip very short strings
 
  clearTimeout(debounceTimer);  
