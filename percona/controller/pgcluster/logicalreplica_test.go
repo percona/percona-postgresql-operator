@@ -1398,6 +1398,39 @@ func TestReconcileLogicalReplicasRequeue(t *testing.T) {
 		require.NotNil(t, cond)
 		assert.Equal(t, "PrimaryPodNotFound", cond.Reason)
 	})
+
+	t.Run("preserves recorded status of later replicas when an earlier replica is bootstrapping", func(t *testing.T) {
+		seededAt := metav1.Now()
+		cr := newCluster(v2.AppStateReady,
+			v2.LogicalReplicaSpec{Name: "fresh"},
+			v2.LogicalReplicaSpec{Name: "analytics"},
+			v2.LogicalReplicaSpec{Name: "unseeded"},
+		)
+		cr.Status.LogicalReplicas = []v2.LogicalReplicaStatus{{
+			Name:      "analytics",
+			State:     v2.LogicalReplicaStateReady,
+			SeededAt:  &seededAt,
+			Databases: []string{"cluster1"},
+		}}
+		r := newReconciler(t, cr)
+
+		requeue, err := r.reconcileLogicalReplicas(t.Context(), cr, crunchyCR)
+
+		require.NoError(t, err)
+		assert.True(t, requeue)
+
+		updated := new(v2.PerconaPGCluster)
+		require.NoError(t, r.Client.Get(t.Context(),
+			client.ObjectKey{Name: cr.Name, Namespace: cr.Namespace}, updated))
+
+		require.Len(t, updated.Status.LogicalReplicas, 2)
+		assert.Equal(t, "fresh", updated.Status.LogicalReplicas[0].Name)
+		assert.Equal(t, v2.LogicalReplicaStateBootstrapping, updated.Status.LogicalReplicas[0].State)
+		assert.Equal(t, "analytics", updated.Status.LogicalReplicas[1].Name)
+		assert.Equal(t, v2.LogicalReplicaStateReady, updated.Status.LogicalReplicas[1].State)
+		require.NotNil(t, updated.Status.LogicalReplicas[1].SeededAt)
+		assert.Equal(t, []string{"cluster1"}, updated.Status.LogicalReplicas[1].Databases)
+	})
 }
 
 // TestBootstrapIsNotRepeated covers the way a completed bootstrap used to be
