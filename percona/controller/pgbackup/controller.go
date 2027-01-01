@@ -210,6 +210,15 @@ func (r *PGBackupReconciler) Reconcile(ctx context.Context, request reconcile.Re
 			return reconcile.Result{RequeueAfter: time.Second * 5}, nil
 		}
 
+		repo := getRepo(pgCluster, pgBackup)
+		if repo == nil {
+			if err := r.failBackup(ctx, pgBackup, fmt.Sprintf("'%s' repo not defined", ptr.Deref(pgBackup.Spec.RepoName, ""))); err != nil {
+				return reconcile.Result{}, errors.Wrap(err, "update PGBackup status")
+			}
+
+			return reconcile.Result{}, nil
+		}
+
 		// start backup only if backup job doesn't exist
 		_, err := findBackupJob(ctx, r.Client, pgBackup)
 		if err != nil {
@@ -219,11 +228,6 @@ func (r *PGBackupReconciler) Reconcile(ctx context.Context, request reconcile.Re
 			if err := startBackup(ctx, r.Client, pgBackup); err != nil {
 				return reconcile.Result{}, errors.Wrap(err, "failed to start backup")
 			}
-		}
-
-		repo := getRepo(pgCluster, pgBackup)
-		if repo == nil {
-			return reconcile.Result{}, errors.Errorf("'%s' repo not defined", ptr.Deref(pgBackup.Spec.RepoName, ""))
 		}
 
 		if err := pgBackup.UpdateStatus(ctx, r.Client, func(bcp *v2.PerconaPGBackup) {

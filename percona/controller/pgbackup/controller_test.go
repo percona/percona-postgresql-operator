@@ -1465,3 +1465,135 @@ func TestReconcileRunsFinalizersForUnmanagedCluster(t *testing.T) {
 	err = cl.Get(ctx, client.ObjectKeyFromObject(backup), new(v2.PerconaPGBackup))
 	assert.True(t, k8serrors.IsNotFound(err))
 }
+
+func TestReconcileFailsBackupWhenRepoNotDefined(t *testing.T) {
+	t.Run("undefined repo fails without blocking subsequent backup", func(t *testing.T) {
+		ctx := t.Context()
+
+		cluster, err := readDefaultCR("test-cluster", "test-namespace")
+		require.NoError(t, err)
+		cluster.Spec.Backups.PGBackRest.Manual = nil
+
+		badBackup := &v2.PerconaPGBackup{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "bad-backup",
+				Namespace: cluster.Namespace,
+				UID:       "uid-bad-backup",
+			},
+			Spec: v2.PerconaPGBackupSpec{
+				PGCluster: cluster.Name,
+				RepoName:  new("repo4"),
+			},
+		}
+		goodBackup := &v2.PerconaPGBackup{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "good-backup",
+				Namespace: cluster.Namespace,
+				UID:       "uid-good-backup",
+			},
+			Spec: v2.PerconaPGBackupSpec{
+				PGCluster: cluster.Name,
+				RepoName:  new("repo1"),
+			},
+		}
+
+		cl, err := buildFakeClient(ctx, cluster, badBackup, goodBackup)
+		require.NoError(t, err)
+
+		r := &PGBackupReconciler{Client: cl}
+
+		_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(badBackup)})
+		require.NoError(t, err)
+
+		require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(badBackup), badBackup))
+		assert.Equal(t, v2.BackupFailed, badBackup.Status.State)
+		assert.Equal(t, "'repo4' repo not defined", badBackup.Status.Error)
+
+		require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(cluster), cluster))
+		assert.Empty(t, cluster.Annotations[pNaming.AnnotationBackupInProgress])
+		assert.Nil(t, cluster.Spec.Backups.PGBackRest.Manual)
+
+		// Second reconcile releases the lease and runs finalizers for the failed backup.
+		_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(badBackup)})
+		require.NoError(t, err)
+
+		// Subsequent backup to a defined repo should acquire the lease and start.
+		_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(goodBackup)})
+		require.NoError(t, err)
+
+		require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(goodBackup), goodBackup))
+		assert.Equal(t, v2.BackupStarting, goodBackup.Status.State)
+	})
+
+	t.Run("stuck backup from previous version fails and cleans up annotation", func(t *testing.T) {
+		ctx := t.Context()
+
+		cluster, err := readDefaultCR("test-cluster", "test-namespace")
+		require.NoError(t, err)
+		cluster.Annotations = map[string]string{
+			pNaming.AnnotationBackupInProgress: "stuck-backup",
+			naming.PGBackRestBackup:            "stuck-backup",
+		}
+
+		stuckBackup := &v2.PerconaPGBackup{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:       "stuck-backup",
+				Namespace:  cluster.Namespace,
+				UID:        "uid-stuck-backup",
+				Finalizers: []string{pNaming.FinalizerDeleteBackup},
+			},
+			Spec: v2.PerconaPGBackupSpec{
+				PGCluster: cluster.Name,
+				RepoName:  new("repo4"),
+			},
+			Status: v2.PerconaPGBackupStatus{
+				State: v2.BackupNew,
+				Conditions: []metav1.Condition{{
+					Type:   v2.ConditionBackupLeaseAcquired,
+					Status: metav1.ConditionTrue,
+				}},
+			},
+		}
+
+		holder := backupLeaseHolder(stuckBackup)
+		lease := &coordinationv1.Lease{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      backupLeaseName(cluster.Name),
+				Namespace: cluster.Namespace,
+				UID:       "lease-uid",
+			},
+			Spec: coordinationv1.LeaseSpec{HolderIdentity: &holder},
+		}
+
+		cl, err := buildFakeClient(ctx, cluster, stuckBackup, lease)
+		require.NoError(t, err)
+
+		r := &PGBackupReconciler{Client: cl}
+
+		_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(stuckBackup)})
+		require.NoError(t, err)
+
+		require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(stuckBackup), stuckBackup))
+		assert.Equal(t, v2.BackupFailed, stuckBackup.Status.State)
+		assert.Equal(t, "'repo4' repo not defined", stuckBackup.Status.Error)
+
+		// Next reconcile starts finalizer cleanup (removes annotation from PerconaPGCluster).
+		_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(stuckBackup)})
+		require.NoError(t, err)
+
+		// Simulate PGClusterReconciler propagating annotation removal to crunchy PostgresCluster.
+		crunchyCluster := new(v1beta1.PostgresCluster)
+		require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(cluster), crunchyCluster))
+		delete(crunchyCluster.Annotations, pNaming.ToCrunchyAnnotation(naming.PGBackRestBackup))
+		require.NoError(t, cl.Update(ctx, crunchyCluster))
+		crunchyCluster.Status.PGBackRest = &v1beta1.PGBackRestStatus{}
+		require.NoError(t, cl.Status().Update(ctx, crunchyCluster))
+
+		// Final reconcile finishes cleanup and clears AnnotationBackupInProgress.
+		_, err = r.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(stuckBackup)})
+		require.NoError(t, err)
+
+		require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(cluster), cluster))
+		assert.Empty(t, cluster.Annotations[pNaming.AnnotationBackupInProgress])
+	})
+}
