@@ -7,7 +7,7 @@ commands:
 
       source ../../functions
 
-      if [[ ${PG_VER} -lt 17 ]]; then
+      if ! is_tde_supported; then
         exit 0
       fi
 

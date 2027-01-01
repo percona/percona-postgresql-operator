@@ -1,8 +1,0 @@
-kind: Job
-apiVersion: batch/v1
-metadata:
-  name: pgo-deploy
-  labels:
-    job-name: pgo-deploy
-status:
-  succeeded: 1

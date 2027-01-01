@@ -25,11 +25,17 @@ directory of numbered steps, and the steps call bash helpers.
   also sets the name, users, `postgresVersion` and every image, including
   `initContainer.image` to the operator image under test. Use it; do not
   keep full CRs in test steps.
-- `kuttl.yaml` is the suite config (step timeout 600 s). The PR job runs the
-  tests in `run-pr.csv`; `run-release.csv`, `run-community.csv` and
-  `run-minikube.csv` feed the other jobs. A test directory that is not in a
-  list never runs in CI. Leaving it out is right only for a test that needs
-  special infrastructure; say so in the PR.
+- `kuttl.yaml` is the suite config (step timeout 600 s).
+- `tests.yaml` lists every test with its CI suites (`pr`, `release`,
+  `minikube`, `pg-smoke`, `arm-smoke`), groups and operator modes, and the
+  skips per platform, architecture, UBI version, image flavor and PostgreSQL
+  version. Its header documents the format. Add every new test directory
+  there. `suites: []` keeps a test out of CI; that is right only for a test
+  that needs special infrastructure, so say so in the PR.
+- `select-tests.sh` (needs yq v4) reads `tests.yaml`. `select-tests.sh list
+  --suite pr` prints the tests of a suite; run `select-tests.sh check` after
+  every change to `tests.yaml` or to the test directories. The PR job runs
+  it too and fails on a test that is not listed.
 - Version strings in asserts (`sidecars`, `init-deploy`,
   `upgrade-consistency`) are rewritten by `make release` and
   `make after-release`; keep new ones in the same form.

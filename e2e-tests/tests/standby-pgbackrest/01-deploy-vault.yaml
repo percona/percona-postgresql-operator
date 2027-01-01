@@ -7,8 +7,8 @@ commands:
 
       source ../../functions
 
-      if [[ ${PG_VER} -lt 17 ]]; then
-        echo "Skipping Vault deployment for PostgreSQL ${PG_VER}"
+      if ! is_tde_supported; then
+        echo "Skipping Vault deployment for PostgreSQL ${PG_VER} (distribution: ${PG_DISTRIBUTION:-percona})"
         exit 0
       fi
 
