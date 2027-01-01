@@ -6,7 +6,7 @@ A minor version upgrade is the upgrade within the same major version. For exampl
 
 1. Upgrading a PostgreSQL cluster may result in downtime, as well as in [failover](change-primary.md) caused by updating the primary instance.
 2. Starting with the Operator 2.6.0, Percona Distribution for PostgreSQL images are based on Red Hat Universal Base Image (UBI) 9. Each UBI major version ships a different version of `glibc` and ICU collation libraries, and a new image build within one UBI major can update `glibc` as well. A different `glibc` build can change the sorting rules of some locales and corrupt the objects that depend on them, such as text-based indexes. Before the upgrade, [check whether the change affects the locales your databases use](#assess-the-collation-risk). See the [glibc collation limitation](limitations.md#glibc-collation-changes-between-images).
-3. [Logical replicas](logical-replication.md) can keep replicating after a minor upgrade if you [configured replication slots](ha-deploy.md#persist-replication-slots-across-failover). Without slots, a failover during the upgrade can break replication. [Reseed](logical-replication.md#reseed-a-logical-replica) the replica if the status becomes `broken`.
+3. [Logical replicas](logical-replication.md) can keep replicating after a minor upgrade if you [configured replication slots](logical-replication.md#persist-replication-slots-across-failover). Without slots, a failover during the upgrade can break replication. [Reseed](logical-replication.md#reseed-a-logical-replica) the replica if the status becomes `broken`.
 
 ## Before you start
 
