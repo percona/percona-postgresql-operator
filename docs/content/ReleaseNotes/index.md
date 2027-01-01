@@ -2,6 +2,8 @@
 
 Use the [public roadmap :octicons-link-external-16:](https://github.com/orgs/percona/projects/10/views/6) to see what the team is working on next. For planned release windows, see the [release timeline :octicons-link-external-16:](https://github.com/orgs/percona/projects/10/views/9).
 
+* [Percona Operator for PostgreSQL 3.1.2 ({{date.3_1_2}})](Kubernetes-Operator-for-PostgreSQL-RN3.1.2.md)
+
 * [Percona Operator for PostgreSQL 3.1.1 ({{date.3_1_1}})](Kubernetes-Operator-for-PostgreSQL-RN3.1.1.md)
 
 * [Percona Operator for PostgreSQL 3.1.0 ({{date.3_1_0}})](Kubernetes-Operator-for-PostgreSQL-RN3.1.0.md)

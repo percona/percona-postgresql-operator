@@ -14,20 +14,44 @@ commands:
         --type=json \
         -p='[{"op":"replace","path":"/spec/instances/0/replicas","value":1}]'
 
-      # Wait for exactly 1 postgres pod to be Running before we proceed.
-      attempt=0
-      while [ "${attempt}" -lt 30 ]; do
-        running=$(kubectl get pods -n "${NAMESPACE}" \
-          -l postgres-operator.crunchydata.com/cluster=percona-restored,postgres-operator.crunchydata.com/data=postgres \
+      # Wait for the scale-down to be fully complete before creating the restore.
+      # "1 pod Running" is not enough: pods of removed instances can still be
+      # terminating (e.g. in Error phase). If the restore starts then, the
+      # operator's restore shutdown may keep a terminating instance and delete
+      # the one chosen as startupInstance, leaving the cluster with no pods.
+      # Require: exactly 1 instance StatefulSet, exactly 1 postgres pod in any
+      # phase (Running and ready), and PerconaPGCluster ready with size 1.
+      selector="postgres-operator.crunchydata.com/cluster=percona-restored,postgres-operator.crunchydata.com/data=postgres"
+      scaled_down=false
+      for attempt in $(seq 1 40); do
+        sts_count=$(kubectl get sts -n "${NAMESPACE}" -l "${selector}" \
+          -o jsonpath='{.items[*].metadata.name}' | wc -w | tr -d ' ')
+        # all postgres pods, in any phase (including Error/Terminating)
+        pod_count=$(kubectl get pods -n "${NAMESPACE}" -l "${selector}" \
+          -o jsonpath='{.items[*].metadata.name}' | wc -w | tr -d ' ')
+        # pods marked for deletion
+        terminating=$(kubectl get pods -n "${NAMESPACE}" -l "${selector}" \
+          -o jsonpath='{range .items[?(@.metadata.deletionTimestamp)]}{.metadata.name}{" "}{end}' | wc -w | tr -d ' ')
+        # the remaining pod must be Running and the primary
+        primary_running=$(kubectl get pods -n "${NAMESPACE}" \
+          -l "${selector},postgres-operator.crunchydata.com/role=primary" \
           --field-selector=status.phase=Running \
           -o jsonpath='{.items[*].metadata.name}' | wc -w | tr -d ' ')
-        echo "Running postgres pods: ${running}"
-        if [ "${running}" = "1" ]; then break; fi
-        attempt=$((attempt + 1))
+        cluster_status=$(kubectl get perconapgcluster percona-restored -n "${NAMESPACE}" \
+          -o jsonpath='{.status.state}/{.status.postgres.size}/{.status.postgres.ready}')
+
+        echo "attempt ${attempt}: statefulsets=${sts_count} pods=${pod_count} terminating=${terminating} primary_running=${primary_running} cluster(state/size/ready)=${cluster_status}"
+
+        if [ "${sts_count}" = "1" ] && [ "${pod_count}" = "1" ] && [ "${terminating}" = "0" ] \
+          && [ "${primary_running}" = "1" ] && [ "${cluster_status}" = "ready/1/1" ]; then
+          scaled_down=true
+          break
+        fi
         sleep 10
       done
-      if [ "${running}" != "1" ]; then
-        echo "ERROR: timed out waiting for scale-down to 1 pod"
+      if [ "${scaled_down}" != "true" ]; then
+        echo "ERROR: timed out waiting for scale-down to complete"
+        kubectl get sts,pods -n "${NAMESPACE}" -l "${selector}" -o wide || true
         exit 1
       fi
 
@@ -77,4 +101,4 @@ commands:
         - --set=${backup_label}
         - --type=immediate
       EOF
-    timeout: 400
+    timeout: 600

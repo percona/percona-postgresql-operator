@@ -15,6 +15,10 @@ directory of numbered steps, and the steps call bash helpers.
   `run_psql`, `wait_pg_condition`, `check_logs_for_errors`, ...) and sources
   `vars.sh`, which sets images, `PG_VER` (default `18`) and detects the
   platform.
+- `functions` also wraps `kubectl`: a call that cannot reach the API server
+  (for example while GKE resizes the control plane) is retried for up to
+  3 minutes; any other error fails at once. `xargs kubectl` and
+  `command kubectl` bypass the wrapper, so loop over the objects instead.
 - `get_cr [cr-name]` renders the cluster CR from `deploy/cr.yaml`, merged
   with `tests/<test>/conf/<cr-name>.yaml` when it exists (`cr-name` defaults
   to the test name; `<cr-name>-<platform>.yaml` wins on that platform). It
@@ -93,3 +97,29 @@ check against that.
 - **Bash:** every step script starts with `set -o errexit` and
   `set -o xtrace`, quotes variables, and reuses helpers from `functions`
   instead of copying them. `shellcheck` and `shfmt -bn -ci -s` must pass.
+
+## Tests that share a cluster
+
+CI runs several tests at a time on one cluster, each in its own namespace.
+A test must not change what another test sees.
+
+- **Name kinds in full** in kubectl calls and in strings passed to helpers:
+  `postgresclusters.upstream.pgv2.percona.com`, not `postgrescluster`, also
+  in `wait_for_delete "<kind>/<name>"`. When the Crunchy CRDs are installed
+  (the `migration-from-crunchy-*` tests), the short name resolves to the
+  Crunchy kind: a `get` fails, and a wait for deletion passes at once without
+  waiting.
+- **Cluster-scoped changes need a cluster of their own.** A test that installs
+  or deletes CRDs, ClusterRoles, webhooks, cert-manager or another operator,
+  or changes nodes or the cluster itself, must not run next to other tests.
+  Deleting a CRD deletes its objects in every namespace. Say so in the PR, and
+  tag the test once `tests.yaml` supports it.
+- **Shared services need a lock.** Tests that use one copy of a service for the
+  whole cluster (Vault in the `vault` namespace, chaos-mesh) must not run at
+  the same time.
+- **Let the operator finish before removing it.** Delete the cluster CRs and
+  wait for them to go before `destroy_operator`; otherwise their finalizers
+  are never removed and the namespace hangs on deletion.
+- **When you fix a pattern, search for every form of it,** including quoted
+  strings and helper arguments, not only direct `kubectl` calls. A passing run
+  shows only that nothing failed, not that every place was fixed.

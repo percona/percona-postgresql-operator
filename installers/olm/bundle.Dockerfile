@@ -6,13 +6,10 @@ FROM scratch AS builder
 
 COPY manifests/ /build/manifests/
 COPY metadata/ /build/metadata/
-COPY tests/ /build/tests
-
 
 FROM scratch
 
-# ANNOTATIONS is replaced with bundle.annotations.yaml
-LABEL \
-	${ANNOTATIONS}
+# LABELS is replaced with the annotations of metadata/annotations.yaml
+${LABELS}
 
 COPY --from=builder /build/ /

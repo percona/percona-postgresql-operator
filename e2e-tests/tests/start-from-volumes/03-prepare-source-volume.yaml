@@ -41,7 +41,7 @@ commands:
 
       kubectl -n "${NAMESPACE}" delete perconapgcluster "${SOURCE}" --wait=true
       wait_for_delete "perconapgcluster/${SOURCE}"
-      wait_for_delete "postgrescluster/${SOURCE}"
+      wait_for_delete "postgresclusters.upstream.pgv2.percona.com/${SOURCE}"
 
       kubectl patch pv "${PV}" --type=json -p='[{"op":"remove","path":"/spec/claimRef"}]' || true
       attempt=0
